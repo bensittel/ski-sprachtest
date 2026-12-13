@@ -1,0 +1,163 @@
+carving schwung|Carvingschwung
+fall linie|Falllinie
+korridor breite|Korridorbreite
+korridor wechsel|Korridorwechsel
+kurven ausfahrt|Kurvenausfahrt
+kurven bahn|Kurvenbahn
+kurven einfahrt|Kurveneinfahrt
+kurven fahren|Kurvenfahren
+kurven frequenz|Kurvenfrequenz
+kurven kräfte|Kurvenkräfte
+kurven lage|Kurvenlage
+kurven lagewechsel|Kurvenlagewechsel
+kurven mitte|Kurvenmitte
+kurven mittel punkt|Kurvenmittelpunkt
+kurven qualität|Kurvenqualität
+kurven radius|Kurvenradius
+kurven scheitelpunkt|Kurvenscheitelpunkt
+kurven steuerung|Kurvensteuerung
+kurven uhr|Kurvenuhr
+kurven verlauf|Kurvenverlauf
+kurven wechsel|Kurvenwechsel
+kurven winkel|Kurvenwinkel
+kurz schwung|Kurzschwung
+parallel schwung|Parallelschwung
+pflug bogen|Pflugbogen
+pflug kurven|Pflugkurven
+pflug stellung|Pflugstellung
+riesen slalom|Riesenslalom
+schräg fahrt|Schrägfahrt
+schwung ansatz|Schwungansatz
+schwung auslösung|Schwungauslösung
+schwung ende|Schwungende
+spur anlage|Spuranlage
+tempo bereich|Tempobereich
+tempo kontrolle|Tempokontrolle
+tempo wechsel|Tempowechsel
+aufkant bewegung|Aufkantbewegung
+ausgleichs bewegung|Ausgleichsbewegung
+beine drehen|Beinedrehen
+bewegungs aufgabe|Bewegungsaufgabe
+bewegungs ausführung|Bewegungsausführung
+bewegungs bereitschaft|Bewegungsbereitschaft
+bewegungs fluss|Bewegungsfluss
+bewegungs geschwindigkeit|Bewegungsgeschwindigkeit
+bewegungs richtung|Bewegungsrichtung
+bewegungs umfang|Bewegungsumfang
+bewegungs variable|Bewegungsvariable
+dreh bewegung|Drehbewegung
+dreh dominanz|Drehdominanz
+fuß kippen|Fußkippen
+ganzkörper drehen|Ganzkörperdrehen
+ganzkörper kippen|Ganzkörperkippen
+gegen drehen|Gegendrehen
+gegen halten|Gegenhalten
+haupt bewegung|Hauptbewegung
+hoch bewegung|Hochbewegung
+hoch entlastung|Hochentlastung
+hüft kippen|Hüftkippen
+hüft knick|Hüftknick
+kant bewegung|Kantbewegung
+kant dominanz|Kantdominanz
+kant wechsel|Kantwechsel
+kant winkel|Kantwinkel
+kipp bewegung|Kippbewegung
+knie beugung|Kniebeugung
+knie kippen|Kniekippen
+ober körper ausgleichs bewegung|Oberkörperausgleichsbewegung
+sprung gelenks beugung|Sprunggelenksbeugung
+sprung gelenks streckung|Sprunggelenksstreckung
+streck bewegung|Streckbewegung
+teil bewegung|Teilbewegung
+tief bewegung|Tiefbewegung
+tief entlastung|Tiefentlastung
+voraus drehen|Vorausdrehen
+wechsel bewegung|Wechselbewegung
+arm haltung|Armhaltung
+aufgaben stellung|Aufgabenstellung
+auflage fläche|Auflagefläche
+außen bein|Außenbein
+außen lage|Außenlage
+außen ski|Außenski
+außen ski belastung|Außenskibelastung
+becken achse|Beckenachse
+berg ski|Bergski
+führungs dominanz|Führungsdominanz
+gruppen führung|Gruppenführung
+hang neigung|Hangneigung
+hüft gelenk|Hüftgelenk
+innen bein|Innenbein
+innen lage|Innenlage
+innen ski|Innenski
+innen ski belastung|Innenskibelastung
+knie achse|Knieachse
+knie gelenk|Kniegelenk
+körper längs achse|Körperlängsachse
+körper schwerpunkt|Körperschwerpunkt
+mittel lage|Mittellage
+mittel stellung|Mittelstellung
+ober körper|Oberkörper
+ober körper ausgleich|Oberkörperausgleich
+ober schenkel|Oberschenkel
+rumpf muskulatur|Rumpfmuskulatur
+rück lage|Rücklage
+schnee widerstand|Schneewiderstand
+schritt stellung|Schrittstellung
+schulter achse|Schulterachse
+seit neigung|Seitneigung
+ski führung|Skiführung
+ski lehrer|Skilehrer
+ski längs achse|Skilängsachse
+ski radius|Skiradius
+ski spitze|Skispitze
+ski stellung|Skistellung
+sprung gelenk|Sprunggelenk
+stand breite|Standbreite
+stand fläche|Standfläche
+stock einsatz|Stockeinsatz
+tal ski|Talski
+unter schenkel|Unterschenkel
+unterstützungs fläche|Unterstützungsfläche
+vor neigung|Vorneigung
+belastungs regulation|Belastungsregulation
+belastungs wechsel|Belastungswechsel
+druck regulation|Druckregulation
+fein regulation|Feinregulation
+gleichgewichts regulation|Gleichgewichtsregulation
+hoch tief regulation|Hoch-Tief-Regulation
+innen außen regulation|Innen-Außen-Regulation
+mehr belastung|Mehrbelastung
+qualitäts stufen|Qualitätsstufen
+steuer qualität|Steuerqualität
+steuer stabilität|Steuerstabilität
+vor rück regulation|Vor-Rück-Regulation
+vor regulation|Vorregulation
+biege linie|Biegelinie
+buckel piste|Buckelpiste
+einsink tiefe|Einsinktiefe
+flieh kraft|Fliehkraft
+gesamt kraft|Gesamtkraft
+gewichts kraft|Gewichtskraft
+hangabtriebs kraft|Hangabtriebskraft
+hang steil heit|Hangsteilheit
+montage punkt|Montagepunkt
+quer gefälle|Quergefälle
+selbststeuer eigenschaften|Selbststeuereigenschaften
+steil hang|Steilhang
+taillierungs radius|Taillierungsradius
+tiefschnee fahren|Tiefschneefahren
+karven|carven
+carwing|Carving
+karving|Carving
+dslv|DSLV
+fahr philosophie|Fahrphilosophie
+gelände wahl|Geländewahl
+ksp|KSP
+lehr probe|Lehrprobe
+lern erfolg|Lernerfolg
+lern klima|Lernklima
+renn technik|Renntechnik
+rtl|RTL
+schritt wechsel|Schrittwechsel
+technik struktur|Technikstruktur
+timing richtung umfang|Timing-Richtung-Umfang
