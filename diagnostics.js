@@ -3,7 +3,8 @@
 function observeLevel(f,data,frame,rate,clock,noiseFloor=0){
   if(!data.length)return false;
   let sum=0;for(let j=0;j<data.length;j++)sum+=data[j]*data[j];
-  const rms=Math.sqrt(sum/data.length), threshold=Math.max(.012,Math.min(.08,noiseFloor*3));
+  const rms=Math.sqrt(sum/data.length), threshold=Math.max(.0007,Math.min(.008,noiseFloor*2.2));
+  f.lastRms=rms;f.peakRms=Math.max(f.peakRms||0,rms);f.lastThreshold=threshold;
   const prev=f.voiceActive||false, had=f.signalStart!=null;
   if(rms>=threshold){
     if(f.levelCandidate==null){f.levelCandidate=clock(frame);f.levelSamples=0;}
