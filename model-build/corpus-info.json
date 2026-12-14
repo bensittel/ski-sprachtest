@@ -1,0 +1,9 @@
+{
+  "lexicon_entries": 163,
+  "unique_targets": 162,
+  "sentences": 8194,
+  "words": 55221,
+  "holdout_sentences": 20,
+  "exact_overlap": 0,
+  "type": "synthetic templates + manually authored ski comments; not audio training"
+}

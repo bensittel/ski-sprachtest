@@ -1,0 +1,1 @@
+Hier kommen nach dem Modell-Build das erzeugte `ski-model.json` und die zugehörige `ski-de-v08-<hash>.tar.gz` hinein. Es liegt bewusst kein vorgetäuschtes Ski-Modell bei. Die PWA schaltet M3/M4 erst bei vorhandenem, gültigem Manifest frei.
