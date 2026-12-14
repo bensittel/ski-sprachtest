@@ -1,4 +1,4 @@
-name: Ski-Sprachtest V0.9 - Build, Vosk-Test und Pages
+name: Ski-Sprachtest V0.10 - Einrichtung, Vosk-Test und Pages
 on:
   workflow_dispatch:
   push:
@@ -1032,6 +1032,228 @@ jobs:
           grep -q 'TEST 0.8' _site/v08/index.html
           test -s _site/models/phase2/manifest.json
           echo 'PASS V0.8 reference files byte-for-byte unchanged; V0.9 staged for Pages'
+      - name: Stage V0.10 setup and freeze V0.9
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Freeze the generated V0.9 exactly, with its own relative model URLs.
+          mkdir -p _site/v09 /tmp/ski-v10 _site/vendor
+          cp -- _site/*.html _site/*.js _site/*.css _site/*.webmanifest _site/*.png _site/lexicon.txt _site/v09/
+          cp -a _site/models _site/v09/
+          # Keep a checksum list of the V0.9 snapshot (including its published archives).
+          (cd _site/v09 && find . -type f -print0 | sort -z | xargs -0 sha256sum) > /tmp/ski-v10/v09.sha256
+          # Mirror the exact original browser model and pinned Vosk library for same-origin offline use.
+          # Neither the original archive nor any adapted graph is modified in this step.
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 300 --output /tmp/ski-v10/original.tar.gz 'https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-de-0.15.tar.gz'
+          (cd /tmp/ski-v10 && npm pack --ignore-scripts vosk-browser@0.0.8 --silent > npm-package.txt && tar -xzf "$(cat npm-package.txt)")
+          cp -a /tmp/ski-v10/package/dist/. _site/vendor/
+          for f in /tmp/ski-v10/package/LICENSE* /tmp/ski-v10/package/LICENCE* /tmp/ski-v10/package/NOTICE*; do if test -f "$f"; then cp "$f" _site/vendor/; fi; done
+          test -s _site/vendor/vosk.js
+          node --check _site/vendor/vosk.js
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import hashlib,json,shutil,tarfile
+          src=Path('/tmp/ski-v10/original.tar.gz'); dest=Path('_site/models/phase2')
+          def digest(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          with tarfile.open(src,'r:gz') as tar:
+              files={m.name.removeprefix('./') for m in tar.getmembers() if m.isfile()}
+              for suffix in ('am/final.mdl','graph/Gr.fst','graph/HCLr.fst','conf/model.conf','conf/mfcc.conf'):
+                  assert any(p==suffix or p.endswith('/'+suffix) for p in files), 'Original browser model missing '+suffix
+          sha=digest(src); name='vosk-model-small-de-0.15-original'; archive=name+'-'+sha[:12]+'.tar.gz'
+          assert 1000000<src.stat().st_size<100*1024*1024
+          shutil.copyfile(src,dest/archive)
+          original={'index':0,'id':name,'weight':None,'bytes':src.stat().st_size,'sha256':sha,'archive':archive,'source':'https://huggingface.co/Andesprit/vosk-small/resolve/main/vosk-model-small-de-0.15.tar.gz'}
+          manifest=json.loads((dest/'manifest.json').read_text()); models=[original]
+          for i,m in enumerate(sorted(manifest['models'],key=lambda x:x['domain_weight']),1):
+              p=dest/m['archive']; assert p.stat().st_size==m['bytes'] and digest(p)==m['sha256']
+              models.append({'index':i,'id':m['name'],'weight':m['domain_weight'],'bytes':m['bytes'],'sha256':m['sha256'],'archive':m['archive'],'graph_sha256':m['graph_sha256']})
+          assert [m['weight'] for m in models]==[None,0,.1,.3,.5]
+          (dest/'setup-v10.json').write_text(json.dumps({'schema':1,'models':models,'corpus_sha256':manifest['corpus_sha256'],'engine':'vosk-browser@0.0.8','validation':'Original archive unchanged; adapted models passed native tests. Browser validation pending.'},indent=2)+'\n')
+          print('V0.10 setup archives:',sum(m['bytes'] for m in models),'bytes')
+          PYCODE
+          cat > /tmp/ski-v10/v10-setup.js <<'V10_FILE_0_END'
+          'use strict';
+          // Model archive cache is independent of the app shell and Vosk's own IndexedDB.
+          const V10_CACHE='ski-model-archives-v10',V10_RECORD='ski-model-setup-v10';
+          const V10_MANIFEST='models/phase2/setup-v10.json';
+          let v10Catalog=[],v10Rows={},v10Busy=false,v10Log=[],v10Storage='',v10CoreReady=false;
+          const v10Hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+          const v10Error=e=>String(e?.message||e);
+          function v10ValidateCatalog(data,base){
+           if(data?.schema!==1||!Array.isArray(data.models)||data.models.length!==5)throw Error('Einrichtungsmanifest unvollständig');
+           return data.models.map((m,i)=>{
+            const expected=i===0?'vosk-model-small-de-0.15-original':('vosk-model-small-de-0.15-'+(i===1?'normalized':'dslv-'+[0,0,10,30,50][i]));
+            if(m.id!==expected||m.index!==i||m.weight!==(i===0?null:[0,0,.1,.3,.5][i])||!(/^[a-f0-9]{64}$/).test(m.sha256)||m.archive!==expected+'-'+m.sha256.slice(0,12)+'.tar.gz'||!Number.isSafeInteger(m.bytes)||m.bytes<1000000||m.bytes>100*1024*1024)throw Error('Ungültiger Katalogeintrag '+i);
+            return {...m,label:V09_NAMES[i],url:new URL('models/phase2/'+m.archive,base).href,method:i===0?'original':'ngram-interpolation'};
+           });
+          }
+          function v10Record(){try{return JSON.parse(localStorage.getItem(V10_RECORD))||{}}catch{return {}}}
+          function v10Save(){try{localStorage.setItem(V10_RECORD,JSON.stringify({rows:v10Rows,log:v10Log.slice(-60),storage:v10Storage}))}catch{}}
+          function v10Note(t,stage,msg){v10Log.push({time:new Date().toISOString(),model:t?.label||'App',stage,message:String(msg)});v10Log=v10Log.slice(-60);v10Save();}
+          function v10Update(t,patch){v10Rows[t.id]={...(v10Rows[t.id]||{}),sha256:t.sha256,...patch};v10Save();v10Render();}
+          function v10Ready(t){const r=v10Rows[t.id];return !!(r&&r.sha256===t.sha256&&r.cached&&r.smoke==='ok'&&v10CoreReady);}
+          function v10CanTest(choice){if(v10Busy||!v10Catalog.length)return false;return (choice==='P8'?v10Catalog:v10Catalog.slice(0,1)).every(v10Ready);}
+          function v10Render(){
+           const host=$('modelrows');if(!host)return;host.replaceChildren();let all=v10Catalog.length===5&&v10Catalog.every(v10Ready);
+           for(const t of v10Catalog){const r=v10Rows[t.id]||{},div=el('div',null,'setup-row');div.append(el('strong',t.label+' · '+(t.bytes/1048576).toFixed(1)+' MiB'),el('p','Download: '+(r.download||'Noch nicht heruntergeladen')),el('p','Lokaler Speicher: '+(r.cached?'Archiv vorhanden und zuvor geprüft':'Nicht bestätigt')),el('p','Vosk: '+(r.init||'Noch nicht initialisiert')),el('p','Decoder: '+(r.smoke==='ok'?'Test bestanden':r.smoke==='fail'?'Test fehlgeschlagen':'Nicht geprüft')));if(r.progress!=null&&r.progress<100){const p=el('progress');p.max=100;p.value=r.progress;div.append(p);}if(r.error)div.append(el('p',r.error,'extra'));host.append(div);}
+           $('setupheadline').textContent=all?'Alle Modelle eingerichtet':v10Catalog.length?'Sprachmodelle einrichten':'Modellkatalog wird geprüft';
+           $('setupinfo').textContent=(v10Catalog.length?v10Catalog.reduce((n,x)=>n+x.bytes,0)/1048576:0).toFixed(0)+' MiB Modellarchive · zusätzlicher Platz für entpackte Vosk-Daten. '+(v10CoreReady?'App-Speicher verfügbar. ':'App-Speicher noch nicht bestätigt. ')+(v10Storage||'')+(all?' Bitte Flugmodus, App schließen und neu starten, dann Offline-Prüfung erneut ausführen.':'');
+           const busy=v10Busy||!!run||preparing||loadingModel;$('cachemodel').disabled=busy||!v10Catalog.length;$('initmodels').disabled=busy||!v10Catalog.length||!v10Catalog.some(t=>v10Rows[t.id]?.cached);$('copysetup').disabled=v10Busy;
+           if(typeof controls==='function')controls();
+          }
+          async function v10VerifyResponse(response,t,onProgress=()=>{}){
+           if(!response||!response.ok)throw Error('HTTP '+(response?.status??'kein Ergebnis'));
+           const encoding=response.headers.get('content-encoding')||'';
+           let buffer;
+           if(response.body?.getReader){const reader=response.body.getReader(),out=new Uint8Array(t.bytes);let pos=0;try{for(;;){const {done,value}=await reader.read();if(done)break;if(pos+value.byteLength>out.length)throw Error('Datei größer als Manifest');out.set(value,pos);pos+=value.byteLength;onProgress(Math.floor(pos/t.bytes*100));}if(pos!==t.bytes)throw Error(`Dateigröße ${pos} statt ${t.bytes} Bytes`);buffer=out.buffer;}finally{try{await reader.cancel()}catch{}}}
+           else buffer=await response.arrayBuffer();
+           if(buffer.byteLength!==t.bytes)throw Error(`Dateigröße ${buffer.byteLength} statt ${t.bytes} Bytes`);
+           const a=new Uint8Array(buffer);if(a[0]!==31||a[1]!==139)throw Error('Kein GZIP-Archiv (Content-Encoding: '+(encoding||'keins')+')');
+           const digest=v10Hex(await crypto.subtle.digest('SHA-256',buffer));if(digest!==t.sha256)throw Error('SHA-256 stimmt nicht überein: '+digest);
+           return buffer;
+          }
+          async function v10CheckCache(t,cache){const hit=await cache.match(t.url);return !!hit&&hit.headers.get('x-ski-sha256')===t.sha256&&hit.headers.get('content-length')===String(t.bytes);}
+          async function v10CheckCore(){
+           try{if(!navigator.serviceWorker||!('caches'in globalThis))return false;const reg=await navigator.serviceWorker.getRegistration();if(!reg||!navigator.serviceWorker.controller)return false;const core=await caches.open('ski-sprachtest-v10');return !!(await core.match(new URL('vendor/vosk.js',location.href).href))&&!!(await core.match(new URL(V10_MANIFEST,location.href).href));}catch{return false;}
+          }
+          async function v10ReadManifest(){
+           try{const res=await fetch(V10_MANIFEST,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);v10Catalog=v10ValidateCatalog(await res.json(),location.href);const old=v10Record();v10Log=old.log||[];v10Storage=old.storage||'';v10Rows={};
+            const cache=await caches.open(V10_CACHE);for(const t of v10Catalog){const prev=old.rows?.[t.id],cached=await v10CheckCache(t,cache);v10Rows[t.id]=prev?.sha256===t.sha256&&cached?{...prev,cached:true,progress:100,download:'Vorhanden (zuvor SHA-256 geprüft)'}:{sha256:t.sha256,cached,download:cached?'Vorhanden (SHA-256 geprüft)':'Noch nicht heruntergeladen'};}
+            // Use the same catalog for the comparison, but keep the historical task IDs/labels.
+            skiManifest={models:v10Catalog.slice(1),original:v10Catalog[0]};MODEL=v10Catalog[0].url;$('mode').querySelector('[value=P8]').disabled=false;if(!run&&!preparing)$('mode').value='P8';$('modelstatus').textContent='Fünf Modelle verfügbar. Vor dem Test herunterladen und initialisieren.';
+            v10CoreReady=await v10CheckCore();v10Save();
+           }catch(e){skiManifest=null;v10Catalog=[];$('modelstatus').textContent='Einrichtung nicht verfügbar: '+v10Error(e);v10Note(null,'Manifest',v10Error(e));}
+           v10Render();
+          }
+          async function v10StorageCheck(){try{const persisted=await navigator.storage?.persisted?.();const granted=persisted||await navigator.storage?.persist?.();const est=await navigator.storage?.estimate?.();v10Storage='Dauerspeicher '+(granted?'bestätigt':'nicht bestätigt')+(est?.quota!=null&&est?.usage!=null?' · ca. '+Math.max(0,Math.round((est.quota-est.usage)/1048576))+' MiB laut Browser verfügbar.':'.');}catch(e){v10Storage='Speicherabfrage: '+v10Error(e);}v10Note(null,'Speicher',v10Storage);}
+          async function v10DownloadAll(){
+           if(v10Busy||run||preparing||loadingModel||!v10Catalog.length)return;v10Busy=true;v10Render();
+           try{await v10StorageCheck();const cache=await caches.open(V10_CACHE);for(const t of v10Catalog){let controller,timer;try{
+            if(await v10CheckCache(t,cache)){v10Update(t,{cached:true,download:'Vorhanden (zuvor SHA-256 geprüft)',progress:100});continue;}
+            v10Update(t,{cached:false,download:'Download läuft …',progress:0,init:'Nicht initialisiert',smoke:null,error:''});controller=new AbortController();timer=setTimeout(()=>controller.abort(),300000);const start=performance.now();
+            await cache.delete(t.url);const res=await fetch(t.url,{cache:'no-store',headers:{'x-ski-download':'1'},signal:controller.signal});v10Note(t,'HTTP',`Status ${res.status}; Content-Type ${res.headers.get('content-type')||'—'}; Content-Encoding ${res.headers.get('content-encoding')||'—'}`);
+            let last=-10;const buffer=await v10VerifyResponse(res,t,p=>{if(p-last>=5){last=p;v10Update(t,{progress:p,download:'Download '+p+' %'});}});v10Update(t,{download:'SHA-256 korrekt, speichere …',progress:100});
+            await cache.put(t.url,new Response(buffer,{headers:{'content-type':'application/octet-stream','content-length':String(t.bytes),'x-ski-sha256':t.sha256}}));if(!await v10CheckCache(t,cache))throw Error('Cache-Schreibprüfung fehlgeschlagen');
+            v10Update(t,{cached:true,download:'Fertig · SHA-256 korrekt',downloadMs:Math.round(performance.now()-start),progress:100,error:''});v10Note(t,'Download',`${t.bytes} Bytes; SHA256 ${t.sha256}; Cache bestätigt`);
+           }catch(e){v10Update(t,{cached:false,download:'Fehlgeschlagen',error:'Download/Speicher: '+v10Error(e)});v10Note(t,'Download-Fehler',v10Error(e));}finally{clearTimeout(timer);}}
+           v10CoreReady=await v10CheckCore();status('Downloads abgeschlossen. Jetzt Vosk-Initialisierung prüfen.');
+           }catch(e){v10Note(null,'Speicher-Fehler',v10Error(e));status('Einrichtung: '+v10Error(e));}finally{v10Busy=false;v10Render();}
+          }
+          async function v10InitAll(){
+           if(v10Busy||run||preparing||loadingModel||!v10Catalog.length)return;v10Busy=true;v10Render();
+           try{v10CoreReady=await v10CheckCore();if(!v10CoreReady){status('App-Cache noch nicht bereit. Online neu laden und erneut prüfen.');v10Note(null,'App-Cache','Service Worker oder Bibliothek/Manifest nicht bestätigt');return;}
+           const cache=await caches.open(V10_CACHE);for(const t of v10Catalog){if(!await v10CheckCache(t,cache)){v10Update(t,{cached:false,init:'Übersprungen: Archiv fehlt',smoke:null});continue;}
+            let phase='Initialisierung';try{releaseV09Model();v10Update(t,{cached:true,init:'Vosk wird geladen …',smoke:null,error:''});const info=await loadModel(t.url);v10Update(t,{init:'Geladen · '+info.loadMs+' ms',loadMs:info.loadMs});v10Note(t,phase,'Erfolgreich '+info.loadMs+' ms');phase='Decoder-Test';const job=SkiSpeechEngine.decode(model,16000,[{start:0,data:new Float32Array(16000)}],{timeout:20000});const d=await job.promise;if(d.samples!==16000)throw Error('Falsche Sampleanzahl');v10Update(t,{smoke:'ok',testMs:d.replayTotal,lastTest:new Date().toISOString()});v10Note(t,phase,'16.000 Samples verarbeitet; '+d.replayTotal+' ms; online='+navigator.onLine);
+            }catch(e){v10Update(t,{init:phase==='Initialisierung'?'Fehlgeschlagen':v10Rows[t.id].init,smoke:'fail',error:phase+': '+v10Error(e)});v10Note(t,phase+'-Fehler',v10Error(e));}finally{releaseV09Model();}}
+            status(v10Catalog.filter(v10Ready).length+'/5 Modelle geladen und Decoder geprüft. Für Offline-Nachweis: Flugmodus, App vollständig schließen und erneut prüfen.');
+           }catch(e){v10Note(null,'Prüfung',v10Error(e));status('Prüfung fehlgeschlagen: '+v10Error(e));}finally{v10Busy=false;v10Render();}
+          }
+          function v10Diagnostic(){return JSON.stringify({version:'0.10',date:new Date().toISOString(),userAgent:navigator.userAgent,online:navigator.onLine,serviceWorker:!!navigator.serviceWorker?.controller,appCache:v10CoreReady,storage:v10Storage,models:v10Catalog.map(t=>({label:t.label,url:t.url,bytes:t.bytes,sha256:t.sha256,...v10Rows[t.id]})),log:v10Log},null,2);}
+          async function v10Copy(){const t=$('setupreport');t.value=v10Diagnostic();t.hidden=false;try{await navigator.clipboard.writeText(t.value);status('Einrichtungsdiagnose kopiert.');}catch{t.focus();t.select();status('Diagnose markieren und kopieren.');}}
+          if(typeof module!=='undefined')module.exports={v10ValidateCatalog,v10VerifyResponse,v10CheckCache};
+          V10_FILE_0_END
+          cat > /tmp/ski-v10/sw.js <<'V10_FILE_1_END'
+          'use strict';
+          const CACHE='ski-sprachtest-v10', MODELS='ski-model-archives-v10';
+          const CORE=['./','index.html','style.css','logic.js','phonetics.js','app.js','paired.js','speech-core.js','speech-engine.js','report.js','diagnostics.js','capture.js','v09-models.js','v09-summary.js','v10-setup.js','lexicon.txt','manifest.webmanifest','icon-192.png','icon-512.png','vendor/vosk.js','models/phase2/setup-v10.json'];
+          const root=new URL(self.registration.scope);
+          self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE.map(p=>new Request(new URL(p,root),{cache:'reload'})))).then(()=>self.skipWaiting())));
+          self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+          self.addEventListener('fetch',e=>{
+           if(e.request.method!=='GET')return;const u=new URL(e.request.url);
+           if(u.origin!==root.origin||!u.pathname.startsWith(root.pathname))return;
+           const p=u.pathname.slice(root.pathname.length);if(p.startsWith('v08/')||p.startsWith('v09/'))return;
+           if(/^models\/phase2\/[^/]+\.tar\.gz$/.test(p)){
+            // Only an explicit setup download is allowed to use the network. The engine gets verified bytes.
+            e.respondWith((async()=>{if(e.request.headers.get('x-ski-download')==='1')return fetch(e.request);const cache=await caches.open(MODELS),hit=await cache.match(e.request);return hit||new Response('Model archive not prepared',{status:503});})());return;
+           }
+           e.respondWith((async()=>{const cache=await caches.open(CACHE),hit=await cache.match(e.request);if(p==='models/phase2/setup-v10.json'){try{const r=await fetch(e.request);if(r.ok){await cache.put(e.request,r.clone());return r;}return hit||r;}catch(e){if(hit)return hit;throw e;}}if(hit)return hit;const r=await fetch(e.request);if(r.ok){try{await cache.put(e.request,r.clone());}catch{}}return r;})());
+          });
+          V10_FILE_1_END
+          cat > /tmp/ski-v10/upgrade-v10.py <<'V10_FILE_2_END'
+          from pathlib import Path
+          import sys,json,re
+          root=Path(sys.argv[1]); src=Path(sys.argv[2])
+          def get(p):return (root/p).read_text(encoding='utf-8')
+          def save(p,s):(root/p).write_text(s,encoding='utf-8')
+          def rep(s,a,b,count=1):
+              n=s.count(a)
+              if n!=count:raise ValueError(f'V0.10: expected {count}, found {n}: {a[:160]}')
+              return s.replace(a,b)
+          s=get('app.js')
+          s=rep(s,'const MODEL=SkiSpeechEngine.BASE, LIB=SkiSpeechEngine.LIB;','let MODEL=SkiSpeechEngine.BASE; const LIB=SkiSpeechEngine.LIB;')
+          s=rep(s,"runs=get('ski-runs-v09',null)??get('ski-runs-v1',[])","runs=get('ski-runs-v10',null)??get('ski-runs-v09',null)??get('ski-runs-v1',[])")
+          s=rep(s,"put('ski-runs-v09',runs)","put('ski-runs-v10',runs)")
+          s=rep(s,"version:'0.9',variant:choice","version:'0.10',variant:choice")
+          s=rep(s,"const busy=!!run||preparing||loadingModel;","const busy=!!run||preparing||loadingModel||v10Busy;")
+          s=rep(s,"$('prepare').disabled=busy||!lexReady||($('mode').value==='P8'&&!skiManifest);","$('prepare').disabled=busy||!lexReady||!v10CanTest($('mode').value);")
+          s=rep(s,"$('cachemodel').disabled=busy||!skiManifest;","$('cachemodel').disabled=busy||!v10Catalog.length;$('initmodels').disabled=busy||!v10Catalog.some(t=>v10Rows[t.id]?.cached);")
+          s=rep(s,'async function readSkiManifest(){await readV09Manifest();}','async function readSkiManifest(){await v10ReadManifest();}')
+          s=rep(s,"if(run||preparing||loadingModel||!lexReady)return;const choice=$('mode').value, mode='C';","if(run||preparing||loadingModel||v10Busy||!lexReady)return;const choice=$('mode').value, mode='C';if(!v10CanTest(choice)){status('Bitte zuerst die Modelle einrichten und prüfen.');return;}")
+          s=rep(s,"skiManifest:choice==='P8'?{...skiManifest}:null","skiManifest:skiManifest?{...skiManifest}:null")
+          s=rep(s,"runs.filter(r=>r.version==='0.9')","runs.filter(r=>r.version==='0.10')")
+          s=rep(s,"$('cachemodel').onclick=prepareV09Offline;","$('cachemodel').onclick=v10DownloadAll;$('initmodels').onclick=v10InitAll;$('copysetup').onclick=v10Copy;")
+          s=rep(s,"put('ski-lex-v09',lex)","put('ski-lex-v10',lex)")
+          s=rep(s,"lex=get('ski-lex-v09',null)??get('ski-lex',null)??originalLex","lex=get('ski-lex-v10',null)??get('ski-lex-v09',null)??get('ski-lex',null)??originalLex")
+          s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8','0.9'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10'].includes(r.version)",2)
+          s=rep(s,"if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(e=>status('Offline-Cache nicht verfügbar: '+e.message));","if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('controllerchange',async()=>{v10CoreReady=await v10CheckCore();v10Render();});navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{v10CoreReady=await v10CheckCore();v10Render();}).catch(e=>status('Offline-Cache nicht verfügbar: '+e.message));}")
+          save('app.js',s)
+          s=get('paired.js');s=rep(s,"version:'0.9',variant","version:'0.10',variant");s=rep(s,"put('ski-runs-v09',runs)","put('ski-runs-v10',runs)");save('paired.js',s)
+          s=get('phonetics.js');s=rep(s,"put('ski-runs-v09',runs)","put('ski-runs-v10',runs)");save('phonetics.js',s)
+          s=get('v09-models.js');s=rep(s,"const tasks=[{label:'Original',id:'vosk-model-small-de-0.15',url:baseUrl,index:0,weight:null}];","const tasks=[manifest?.original||{label:'Original',id:'vosk-model-small-de-0.15',url:baseUrl,index:0,weight:null}];");save('v09-models.js',s)
+          s=get('v09-summary.js');s=rep(s,"r.version==='0.9'","['0.9','0.10'].includes(r.version)",2);save('v09-summary.js',s)
+          s=get('speech-engine.js');s=rep(s,"const LIB='https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/dist/vosk.js';","const LIB=scriptBase?new URL('vendor/vosk.js',scriptBase).href:'vendor/vosk.js';");s=rep(s,"reject(Error('Modell konnte nicht geladen werden'))","reject(Error('Vosk load=false: '+JSON.stringify(e)))");save('speech-engine.js',s)
+          s=get('report.js');s=rep(s,"r.version==='0.9'&&r.modelProfile","['0.9','0.10'].includes(r.version)&&r.modelProfile");s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8','0.9'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10'].includes(r.version)");s=rep(s,"Modell-ID, SHA256 und Mischgewicht protokolliert.',''];","Modell-ID, SHA256 und Mischgewicht protokolliert.','V0.10: Vorabdownload und SHA-256-Prüfung, separater Vosk-Lade-/Decoder-Test, gleiche Modelle und PCM-Auswertung. Einrichtungsdiagnose separat kopierbar.',''];");save('report.js',s)
+          s=get('index.html');s=rep(s,'TEST 0.9','TEST 0.10');s=rep(s,'<button id="cachemodel" disabled>Alle fünf Modelle online für Offline-Test vorbereiten</button>','''<article class="result" id="modelsetup"><h2 id="setupheadline">Sprachmodelle einrichten</h2><p id="setupinfo" class="muted">Einmalig im WLAN herunterladen. Erst danach die Modelle prüfen.</p><div id="modelrows" aria-live="polite"></div><button id="cachemodel" class="primary" disabled>1 · Modelle herunterladen</button><button id="initmodels" disabled>2 · Vosk laden und Decoder prüfen</button><button id="copysetup">Einrichtungsdiagnose kopieren</button><textarea id="setupreport" hidden readonly rows="8" aria-label="Einrichtungsdiagnose"></textarea><p class="muted">Nur nach erfolgreicher Prüfung wird der jeweilige Testmodus freigegeben. Ein Kaltstart im Flugmodus ist der eigentliche Offline-Nachweis. Kein Mikrofon für die Einrichtung nötig.</p></article>''');s=rep(s,'Nur V0.9 Ergebnisse kopieren','Nur V0.10 Ergebnisse kopieren');s=rep(s,'Ältere Läufe werden einmalig aus V0.8 übernommen und bleiben verfügbar; V0.8-Daten werden nicht geändert.','Ältere Läufe werden aus V0.9 oder V0.8 übernommen und bleiben verfügbar; die Referenzdaten werden nicht geändert.');s=rep(s,'Änderungen gelten nur für V0.9.','Änderungen gelten nur für V0.10.');s=rep(s,'Prototyp 0.9 · Native Modelltests bestanden; Browser-/Offline-Test offen. <a href="v08/">V0.8 Referenz öffnen</a>','Prototyp 0.10 · Einrichtung und Browser-Diagnose. <a href="v09/">V0.9 Referenz</a> · <a href="v08/">V0.8 Referenz</a>');s=rep(s,'<script src="app.js"></script>','<script src="v10-setup.js"></script><script src="app.js"></script>');save('index.html',s)
+          s=get('style.css');s+='\n.setup-row{border-top:1px solid #657284;padding:.65rem 0}.setup-row p{margin:.25rem 0;font-size:.88rem}.setup-row progress{width:100%;height:.65rem}#modelsetup button{margin-top:.4rem}\n';save('style.css',s)
+          m=json.loads(get('manifest.webmanifest'));m['name']='Ski-Sprachtest V0.10';save('manifest.webmanifest',json.dumps(m,ensure_ascii=False)+'\n')
+          for p in ('v10-setup.js','sw.js'):save(p,(src/p).read_text())
+          print('V0.10 UI staged; archive cache, setup and diagnostic added.')
+          V10_FILE_2_END
+          cat > /tmp/ski-v10/test-v10.cjs <<'V10_FILE_3_END'
+          'use strict';
+          const assert=require('node:assert/strict'), cryptoNode=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+          global.V09_NAMES=['Original','Normalisiert','Ski 10','Ski 30','Ski 50'];
+          const dir=process.argv[2]||__dirname;
+          const {v10ValidateCatalog,v10VerifyResponse,v10CheckCache}=require(path.resolve(dir,'v10-setup.js'));
+          const a=Buffer.alloc(1000000,42);a[0]=31;a[1]=139;const sha=cryptoNode.createHash('sha256').update(a).digest('hex');
+          const names=['original','normalized','dslv-10','dslv-30','dslv-50'];const models=names.map((n,i)=>{const id='vosk-model-small-de-0.15-'+n;return{id,index:i,weight:[null,0,.1,.3,.5][i],bytes:a.length,sha256:sha,archive:id+'-'+sha.slice(0,12)+'.tar.gz'};});
+          (async()=>{
+          const catalog=v10ValidateCatalog({schema:1,models},'https://example.com/pwa/');assert.equal(catalog.length,5);assert.equal(catalog[0].label,'Original');assert.equal(catalog[4].weight,.5);assert.equal(catalog[2].url,'https://example.com/pwa/models/phase2/'+models[2].archive);
+          assert.throws(()=>v10ValidateCatalog({schema:1,models:models.slice(0,4)},'https://example.com/pwa/'));assert.throws(()=>v10ValidateCatalog({schema:1,models:models.map((m,i)=>i===1?{...m,archive:'../bad.tar.gz'}:m)},'https://example.com/pwa/'));
+          const t=catalog[0];let progress=[];const b=await v10VerifyResponse(new Response(a),t,x=>progress.push(x));assert.equal(b.byteLength,a.length);assert.equal(progress.at(-1),100);
+          await assert.rejects(v10VerifyResponse(new Response(a.subarray(0,999999)),t),/Dateigröße/);await assert.rejects(v10VerifyResponse(new Response(a,{status:404}),t),/HTTP 404/);let bad=Buffer.from(a);bad[30]=99;await assert.rejects(v10VerifyResponse(new Response(bad),t),/SHA-256/);bad[0]=1;await assert.rejects(v10VerifyResponse(new Response(bad),t),/GZIP/);
+          const cache={match:async()=>new Response(a,{headers:{'x-ski-sha256':sha,'content-length':String(a.length)}})};assert.equal(await v10CheckCache(t,cache),true);assert.equal(await v10CheckCache(t,{match:async()=>undefined}),false);assert.equal(await v10CheckCache(t,{match:async()=>new Response(a)}),false);
+          // Exercise actual SW fetch routing with controlled network/cache responses.
+          let handlers={},network=0,local=null;const ctx={URL,Request,Response,caches:{open:async()=>({match:async()=>local})},fetch:async()=>{network++;return new Response('network');},self:{registration:{scope:'https://example.com/pwa/'},addEventListener:(k,fn)=>handlers[k]=fn}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(dir,'sw.js'),'utf8'),ctx);
+          async function request(url,headers={}){let reply;handlers.fetch({request:new Request(url,{headers}),respondWith:p=>reply=p});return reply?await reply:null;}
+          let r=await request(t.url);assert.equal(r.status,503);assert.equal(network,0);r=await request(t.url,{'x-ski-download':'1'});assert.equal(await r.text(),'network');assert.equal(network,1);local=new Response('verified');r=await request(t.url);assert.equal(await r.text(),'verified');assert.equal(network,1);assert.equal(await request('https://example.com/pwa/v09/models/phase2/model.tar.gz'),null);assert.equal(await request('https://example.com/pwa/v08/index.html'),null);
+          console.log('PASS V0.10: model catalog, exact bytes/GZIP/SHA256, cache presence, missing/invalid downloads, explicit network vs cache-only engine routing, preserved reference scope.');
+          })().catch(e=>{console.error(e);process.exit(1);});
+          V10_FILE_3_END
+          python3 /tmp/ski-v10/upgrade-v10.py _site /tmp/ski-v10
+          for f in _site/*.js; do node --check "$f"; done
+          node /tmp/ski-v10/test-v10.cjs _site
+          # Run existing comparison regression with V0.10 storage expectation.
+          sed -e 's/ski-runs-v09/ski-runs-v10/g' -e "s/version:'0.9'/version:'0.10'/g" /tmp/ski-v09/test-v09.cjs > /tmp/ski-v10/test-pair-v10.cjs
+          node /tmp/ski-v10/test-pair-v10.cjs _site
+          node - <<'V10_MANIFEST_TEST'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          global.V09_NAMES=['Original','Normalisiert','Ski 10','Ski 30','Ski 50'];
+          const {v10ValidateCatalog}=require('./_site/v10-setup.js');
+          const m=v10ValidateCatalog(JSON.parse(fs.readFileSync('_site/models/phase2/setup-v10.json','utf8')),'https://bensittel.github.io/ski-sprachtest/');assert.equal(m.length,5);
+          console.log('PASS actual setup manifest with five archives');
+          V10_MANIFEST_TEST
+          (cd _site/v09 && sha256sum -c /tmp/ski-v10/v09.sha256)
+          for f in *.html *.js *.css *.webmanifest *.png lexicon.txt; do cmp "$f" "_site/v08/$f"; done
+          grep -q 'TEST 0.10' _site/index.html
+          grep -q 'TEST 0.9' _site/v09/index.html
+          grep -q 'TEST 0.8' _site/v08/index.html
+          # GitHub Pages site size must remain below 1 GB.
+          test "$(du -sb _site | cut -f1)" -lt 1000000000
+          printf '%s\n' 'PASS V0.10 staged; V0.9 and V0.8 reference bytes unchanged.'
+
       - name: Upload full site to GitHub Pages
         uses: actions/upload-pages-artifact@v4
         with:
