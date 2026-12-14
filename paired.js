@@ -4,7 +4,7 @@ let pairChunks=[], pairStarted=false, pairReject=null;
 const PAIR_LIMIT_SECONDS=120;
 function routePair({start,data}){
   if(!run||run.variant!=='P'||!boundaries.length||pairStarted)return;
-  const end=start+data.length, last=boundaries.at(-1), pad=Math.round(ctx.sampleRate*.25);
+  const end=start+data.length, last=boundaries.at(-1), pad=0;
   const lo=Math.max(start,boundaries[0].frame), hi=Math.min(end,last.i===-1?last.frame+pad:Infinity);
   if(hi>lo){
     if(hi-boundaries[0].frame>ctx.sampleRate*PAIR_LIMIT_SECONDS){status('Aufnahme zu lang (max. 120 Sekunden). Bitte neu starten.');cancel();status('Aufnahme zu lang (max. 120 Sekunden). Bitte neu starten.');return;}
@@ -37,8 +37,8 @@ async function analyzePair(){
   if(pairStarted||!run||run.variant!=='P')return;pairStarted=true;const g=generation,base=run,rate=base.sampleRate, chunks=pairChunks, bounds=boundaries.map(b=>({...b}));
   // Stop capture immediately; audio is held only in RAM. Leave the Vosk model alive.
   if(node){node.port.onmessage=null;try{node.disconnect()}catch{}}if(source)try{source.disconnect()}catch{}if(sink)try{sink.disconnect()}catch{}if(stream)stream.getTracks().forEach(t=>t.stop());if(ctx)ctx.close().catch(()=>{});ctx=stream=node=source=sink=null;
-  try{const ref=[],post=[];for(const [flag,out] of [[false,ref],[true,post]])for(let i=0;i<5;i++){if(g!==generation)return;status(`Auswertung ${flag?'Nachpuffer':'Referenz'} · Feld ${i+1}/5 (Aufnahme beendet)`);out.push(await decodePairField(model,rate,chunks,bounds[i].frame,bounds[i+1].frame,flag,g));}
-    if(g!==generation)return;const id=base.date+'-'+Math.random().toString(36).slice(2,8), saved={...base,testType:'paired',pairId:id,recordedSeconds:Math.round((bounds[5].frame-bounds[0].frame)/rate*100)/100};const results=[pairResult(saved,ref,'H1',false,false),pairResult(saved,post,'H2',true,false),pairResult(saved,ref,'H3',false,true),pairResult(saved,post,'H4',true,true)];runs.unshift(...results);let ok=true;try{put('ski-runs-v1',runs)}catch{ok=false;}cleanup();run=null;finishing=false;active=-1;next=0;for(const r of results)selected[r.variant]=0;controls();status(ok?'Vergleich abgeschlossen. Vier Ergebnisse aus derselben Aufnahme.':'Vergleich abgeschlossen, Speicher voll: Ergebnisse nur bis zum Schließen.');tab('compare');
+  try{const ref=[];for(let i=0;i<5;i++){if(g!==generation)return;status(`Vosk-Auswertung · Feld ${i+1}/5 (Aufnahme beendet)`);ref.push(await decodePairField(model,rate,chunks,bounds[i].frame,bounds[i+1].frame,false,g));}
+    if(g!==generation)return;const id=base.date+'-'+Math.random().toString(36).slice(2,8), saved={...base,testType:'paired',pairId:id,recordedSeconds:Math.round((bounds[5].frame-bounds[0].frame)/rate*100)/100};const results=pResults(pairResult(saved,ref,'H1',false,false),rules,phoneticTerms);runs.unshift(...results);let ok=true;try{put('ski-runs-v1',runs)}catch{ok=false;}cleanup();run=null;finishing=false;active=-1;next=0;for(const r of results)selected[r.variant]=0;controls();status(ok?'Vergleich abgeschlossen. Vier Phonetik-Ergebnisse aus demselben Rohtext.':'Vergleich abgeschlossen, Speicher voll: Ergebnisse nur bis zum Schließen.');tab('compare');
   }catch(e){if(g===generation){cleanup();run=null;finishing=false;active=-1;next=0;renderFields();controls();status('Vergleich fehlgeschlagen: '+e.message);}}finally{chunks.length=0;}
 }
 if(typeof module!=='undefined')module.exports={pairSlices};
