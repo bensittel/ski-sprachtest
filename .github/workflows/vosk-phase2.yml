@@ -1,4 +1,4 @@
-name: Ski-Sprachtest V0.10 - Einrichtung, Vosk-Test und Pages
+name: Ski-Sprachtest V0.11 - Mikrofon, Vosk-Test und Pages
 on:
   workflow_dispatch:
   push:
@@ -1253,6 +1253,128 @@ jobs:
           # GitHub Pages site size must remain below 1 GB.
           test "$(du -sb _site | cut -f1)" -lt 1000000000
           printf '%s\n' 'PASS V0.10 staged; V0.9 and V0.8 reference bytes unchanged.'
+
+      - name: Stage V0.11 microphone diagnostics and custom comments
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ski-v11
+          # V0.10 is the unchanged base; V0.11 only adds microphone diagnostics and optional custom prompts.
+          # Retain the verified model archive cache and model setup record across the upgrade.
+          cat > /tmp/ski-v11/v11-mic.js <<'V11_FILE_0_END'
+          'use strict';
+          // Browser-reported input, never a claim about physical hardware routing.
+          let v11Probe=null,v11Opening=false,v11Session=null,v11Generation=0,v11LastMeter=0,v11Devices=[];
+          function v11Describe(track,devices=[],requested=''){
+           const s=track?.getSettings?.()||{},id=s.deviceId||'',match=id?devices.find(d=>d.deviceId===id):null;
+           const label=track?.label||match?.label||'';
+           return {label:label||null,listLabel:match?.label||null,source:label?'Browser-Label':'nicht offengelegt',selection:requested?(id?(id===requested?'ID bestätigt':'abweichende ID'):'nicht überprüfbar'):'Systemstandard',readyState:track?.readyState||'unbekannt',muted:!!track?.muted,enabled:track?.enabled??null,available:devices.map((d,i)=>d.label||'Audioeingang '+(i+1)+' (Name nicht freigegeben)'),settings:Object.fromEntries(['channelCount','sampleRate','echoCancellation','noiseSuppression','autoGainControl'].filter(k=>s[k]!=null).map(k=>[k,s[k]]))};
+          }
+          function v11Busy(){return !!run||preparing||loadingModel||v10Busy;}
+          function v11Controls(){const busy=v11Busy();$('micinput').disabled=busy||v11Opening||!!v11Probe;$('micconfirm').disabled=busy||v11Opening;$('miccheck').disabled=busy||v11Opening;$('miccheck').textContent=v11Opening?'Mikrofon wird geöffnet …':v11Probe?'Mikrofonprüfung beenden':'Mikrofon prüfen / erkennen';if(v11Probe||v11Opening){$('prepare').disabled=true;$('cachemodel').disabled=true;$('initmodels').disabled=true;}const e=$('scriptchoice').value==='E';$('customprompts').hidden=!e;for(let i=0;i<5;i++)$('custom'+i).disabled=busy||v11Opening; if(e&&!v11CustomReady())$('prepare').disabled=true;}
+          function v11CustomReady(){return Array.from({length:5},(_,i)=>$('custom'+i).value.trim()).every(Boolean);}
+          function v11Prompts(){return $('scriptchoice').value==='E'?Array.from({length:5},(_,i)=>$('custom'+i).value.trim()||'Eigener Kommentar '+(i+1)):TEST_SCRIPTS[$('scriptchoice').value];}
+          function v11Requested(){return $('micinput').value||'';}
+          function v11Manual(){return $('micconfirm').value||'Nicht manuell bestätigt';}
+          function v11Show(s){if(!s)return;const x=s.info.lastReported;$('micactive').textContent='Aktiver Eingang laut Browser: '+(x.label||'Name nicht offengelegt')+(x.listLabel&&x.listLabel!==x.label?' · Geräteliste: '+x.listLabel:'')+' · '+x.selection+(x.readyState!=='live'||x.muted?' · Signal unterbrochen':'');$('micdetails').textContent=x.available.length?'Sichtbare Eingänge: '+x.available.join(' · '):'Keine Geräteliste verfügbar.';}
+          function v11Options(devices){const select=$('micinput'),old=select.value;select.replaceChildren(new Option('Systemstandard (automatisch)',''));for(const [i,d] of devices.entries()){if(!d.deviceId||d.deviceId==='default'||d.deviceId==='communications')continue;select.add(new Option(d.label||'Audioeingang '+(i+1)+' (unbenannt)',d.deviceId));}if(old){if([...select.options].some(o=>o.value===old))select.value=old;else{select.add(new Option('Zuvor gewählter Eingang (nicht gelistet)',old));select.value=old;}}}
+          async function v11Refresh(reason='Abfrage'){
+           const generation=v11Generation,session=v11Session;let devices=null;
+           try{devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');}catch{}
+           if(generation!==v11Generation)return;
+           if(devices){const before=JSON.stringify(v11Devices.map(d=>[d.deviceId,d.label]));const after=JSON.stringify(devices.map(d=>[d.deviceId,d.label]));v11Devices=devices;if(before!==after)v11Options(devices);}
+           if(!session||session!==v11Session)return;
+           const next=v11Describe(session.track,v11Devices,session.requested),prev=session.info.lastReported;
+           if(JSON.stringify(next)!==JSON.stringify(prev)){if(session.info.events.length<30)session.info.events.push({time:new Date().toISOString(),reason,reported:next});session.info.lastReported=next;}
+           v11Show(session);
+          }
+          function v11Attach(handle,requested,manual){
+           const track=handle.stream?.getAudioTracks()[0];if(!track)throw Error('Kein Audiotrack');
+           const info={manual,requestedLabel:$('micinput').selectedOptions[0]?.textContent||'Systemstandard',atStart:v11Describe(track,v11Devices,requested),lastReported:v11Describe(track,v11Devices,requested),events:[]};
+           const s={track,requested,info,handle,timer:null};v11Session=s;v11Generation++;v11LastMeter=0;v11Show(s);$('micleveltext').textContent='Warte auf Audio …';$('miclevel').value=0;
+           s.timer=setInterval(()=>{if(v11Session===s)void v11Refresh('Aktiver Track');},1000);void v11Refresh('Audiostream geöffnet');return info;
+          }
+          function v11Detach(){const s=v11Session;if(s){clearInterval(s.timer);const last=v11Describe(s.track,v11Devices,s.requested);if(JSON.stringify(last)!==JSON.stringify(s.info.lastReported)&&s.info.events.length<30)s.info.events.push({time:new Date().toISOString(),reason:'Aufnahmeende',reported:last});s.info.lastReported=last;$('micactive').textContent='Letzter Eingang laut Browser: '+(last.label||'Name nicht offengelegt')+' · '+last.selection;}$('miclevel').value=0;$('micleveltext').textContent='Mikrofon nicht aktiv';v11Session=null;v11Generation++;}
+          function v11Level(data){let sum=0,peak=0;for(const sample of data){sum+=sample*sample;peak=Math.max(peak,Math.abs(sample));}return {db:Math.round(20*Math.log10(Math.max(1e-5,Math.sqrt(sum/Math.max(1,data.length))))),peak};}
+          function v11Meter(packet){try{if(!v11Session||!packet?.data?.length)return;const t=performance.now();if(t-v11LastMeter<100)return;v11LastMeter=t;const {db,peak}=v11Level(packet.data);$('miclevel').value=Math.max(0,Math.min(60,db+60));$('micleveltext').textContent=db+' dBFS RMS · Peak '+Math.round(20*Math.log10(Math.max(1e-5,peak)))+' dBFS'+(peak>=.99?' · mögliche Übersteuerung':'');}catch{/* meter must never interrupt recognition */}}
+          function v11CloseProbe(){if(!v11Probe)return;const c=v11Probe;v11Probe=null;v11Detach();SkiSpeechEngine.closeCapture(c);controls();}
+          async function v11Check(){if(v11Busy()||v11Opening)return;if(v11Probe){v11CloseProbe();return;}v11Opening=true;controls();try{const selected=v11Requested();v11Probe=await SkiSpeechEngine.openCapture({deviceId:selected,onAudio:v11Meter,onState:()=>void v11Refresh('Track-Status')});if(document.hidden){SkiSpeechEngine.closeCapture(v11Probe);v11Probe=null;return;}v11Attach(v11Probe,selected,v11Manual());await v11Refresh('Mikrofonprüfung');status('Mikrofonprüfung aktiv. Vorsichtig am Kragenmikro tippen; zum Test zuerst Prüfung beenden.');}catch(e){if(v11Probe){SkiSpeechEngine.closeCapture(v11Probe);v11Probe=null;}v11Detach();$('micactive').textContent='Mikrofonprüfung fehlgeschlagen: '+(e.message||e);status('Mikrofon nicht geöffnet. Auswahl prüfen.');}finally{v11Opening=false;controls();}}
+          function v11Init(){ $('miccheck').onclick=v11Check;$('micinput').onchange=()=>{$('micconfirm').value='Nicht manuell bestätigt';$('micactive').textContent='Auswahl geändert – bitte prüfen oder Test vorbereiten.';};$('micconfirm').onchange=()=>{if(v11Session&&v11Probe)v11Session.info.manual=v11Manual();};for(let i=0;i<5;i++)$('custom'+i).oninput=()=>{if($('scriptchoice').value==='E'){renderFields();controls();}};navigator.mediaDevices?.addEventListener?.('devicechange',()=>{if(v11Session)void v11Refresh('Geräteänderung');else{$('micactive').textContent='Geräteänderung gemeldet – Mikrofon erneut prüfen.';void v11Refresh('Geräteänderung');}});document.addEventListener('visibilitychange',()=>{if(document.hidden&&v11Probe)v11CloseProbe();});window.addEventListener('pagehide',()=>{if(v11Probe)v11CloseProbe();});void v11Refresh('Start');}
+          if(typeof module!=='undefined')module.exports={v11Describe,v11Level};
+          V11_FILE_0_END
+          cat > /tmp/ski-v11/upgrade-v11.py <<'V11_FILE_1_END'
+          from pathlib import Path
+          import sys,json
+          root=Path(sys.argv[1]); src=Path(sys.argv[2])
+          def get(p):return (root/p).read_text(encoding='utf-8')
+          def save(p,s):(root/p).write_text(s,encoding='utf-8')
+          def rep(s,a,b,count=1):
+              n=s.count(a)
+              if n!=count:raise ValueError(f'V0.11 expected {count}, found {n}: {a[:160]}')
+              return s.replace(a,b)
+          s=get('speech-engine.js');s=rep(s,'onAudio=()=>{},onState=()=>{},workletUrl=',"onAudio=()=>{},onState=()=>{},deviceId='',workletUrl=");s=rep(s,'getUserMedia(constraints)','getUserMedia(deviceId?{...constraints,audio:{...constraints.audio,deviceId:{exact:deviceId}}}:constraints)');save('speech-engine.js',s)
+          s=get('app.js');s=rep(s,"runs=get('ski-runs-v10',null)","runs=get('ski-runs-v11',null)??get('ski-runs-v10',null)");s=rep(s,"put('ski-runs-v10',runs)","put('ski-runs-v11',runs)");s=rep(s,"version:'0.10',variant:choice","version:'0.11',variant:choice");s=rep(s,"runs.filter(r=>r.version==='0.10')","runs.filter(r=>r.version==='0.11')");s=rep(s,"put('ski-lex-v10',lex)","put('ski-lex-v11',lex)");s=rep(s,"lex=get('ski-lex-v10',null)","lex=get('ski-lex-v11',null)??get('ski-lex-v10',null)")
+          s=rep(s,"function stopCapture(){SkiSpeechEngine.closeCapture(captureHandle);","function stopCapture(){if(captureHandle)v11Detach();SkiSpeechEngine.closeCapture(captureHandle);")
+          s=rep(s,"if(run||preparing||loadingModel||v10Busy||!lexReady)return;const choice=","if(run||preparing||loadingModel||v10Busy||v11Opening||v11Probe||!lexReady)return;if($('scriptchoice').value==='E'&&!v11CustomReady()){status('Bitte fünf eigene Solltexte eingeben.');return;}const choice=")
+          s=rep(s,"preparing=true;controls();try{if(mode!=='A'){","preparing=true;controls();let micInfo=null;try{if(mode!=='A'){")
+          s=rep(s,"captureHandle=await SkiSpeechEngine.openCapture({onAudio:route,onState:captureState});({ctx,stream,node,source,sink}=captureHandle);","const requested=v11Requested();captureHandle=await SkiSpeechEngine.openCapture({deviceId:requested,onAudio:p=>{v11Meter(p);route(p);},onState:()=>{captureState();void v11Refresh('Track-Status');}});({ctx,stream,node,source,sink}=captureHandle);micInfo=v11Attach(captureHandle,requested,v11Manual());")
+          s=rep(s,"sampleRate:ctx?.sampleRate??null,captureSettings:","sampleRate:ctx?.sampleRate??null,micInfo,captureSettings:")
+          s=rep(s,'TEST_SCRIPTS[$("scriptchoice").value]','v11Prompts()',2)
+          # Add to existing controls, not a second click handler or competing audio stream.
+          s=rep(s,"b.classList.toggle('active',!!run&&active===i);}}","b.classList.toggle('active',!!run&&active===i);}v11Controls();}")
+          s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10','0.11'].includes(r.version)",2)
+          s+='\nv11Init();\n';save('app.js',s)
+          s=get('paired.js');s=rep(s,"version:'0.10',variant","version:'0.11',variant");s=rep(s,"put('ski-runs-v10',runs)","put('ski-runs-v11',runs)");save('paired.js',s)
+          s=get('phonetics.js');s=rep(s,"put('ski-runs-v10',runs)","put('ski-runs-v11',runs)");save('phonetics.js',s)
+          s=get('v09-summary.js');s=rep(s,"['0.9','0.10'].includes(r.version)","['0.9','0.10','0.11'].includes(r.version)",2);s=rep(s,"if(latest.comparisonWarning)","if(latest.micInfo)box.append(el('p','Mikrofon laut Browser: '+(latest.micInfo.atStart.label||'Name nicht offengelegt')+' · manuell: '+latest.micInfo.manual+(latest.micInfo.events.length?' · '+latest.micInfo.events.length+' Änderungen in der Diagnose':''),'muted'));if(latest.comparisonWarning)");save('v09-summary.js',s)
+          s=get('report.js');s=rep(s,"['0.9','0.10'].includes(r.version)","['0.9','0.10','0.11'].includes(r.version)");s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10','0.11'].includes(r.version)");s=rep(s,"...(r.captureSettings?['Browser-Aufnahmeeinstellungen", "...(r.micInfo?['Mikrofon-Diagnose (Browser-Angaben; physischer Eingang nicht garantiert): '+JSON.stringify(r.micInfo)]:[]),...(r.captureSettings?['Browser-Aufnahmeeinstellungen");s=rep(s,"Einrichtungsdiagnose separat kopierbar.',''];","Einrichtungsdiagnose separat kopierbar.','V0.11: Aktiver Audiotrack, Browser-Geräteliste, optionale Eingangsauswahl, manuelle Bestätigung und Änderungen im Bericht. E: fünf eigene Solltexte vor der Aufnahme. Modelle, PCM und P1 unverändert.',''];");save('report.js',s)
+          s=get('v10-setup.js');s=rep(s,"caches.open('ski-sprachtest-v10')","caches.open('ski-sprachtest-v11')");s=rep(s,"version:'0.10',date:","version:'0.11',date:");save('v10-setup.js',s)
+          s=get('sw.js');s=rep(s,"CACHE='ski-sprachtest-v10'","CACHE='ski-sprachtest-v11'");s=rep(s,"'v10-setup.js','lexicon.txt'","'v10-setup.js','v11-mic.js','lexicon.txt'");save('sw.js',s)
+          s=get('index.html');s=rep(s,'TEST 0.10','TEST 0.11');s=rep(s,'Nur V0.10 Ergebnisse kopieren','Nur V0.11 Ergebnisse kopieren');s=rep(s,'Änderungen gelten nur für V0.10.','Änderungen gelten nur für V0.11.');s=rep(s,'Prototyp 0.10 · Einrichtung und Browser-Diagnose.','Prototyp 0.11 · Mikrofon-Diagnose und eigene Testkommentare.');s=rep(s,'<script src="app.js"></script>','<script src="v11-mic.js"></script><script src="app.js"></script>');s=rep(s,'<button id="prepare" class="primary">','''<article class="result" id="micpanel"><h2>Mikrofon</h2><p id="micactive" role="status">Noch kein aktiver Audiostream.</p><label>Eingang auswählen (falls vom Browser angeboten)<select id="micinput"><option value="">Systemstandard (automatisch)</option></select></label><button id="miccheck" type="button">Mikrofon prüfen / erkennen</button><meter id="miclevel" min="0" max="60" value="0" low="10" high="55" optimum="35" aria-label="Live-Pegel des tatsächlichen Audiostreams"></meter><p id="micleveltext" class="muted">Mikrofon nicht aktiv</p><p id="micdetails" class="muted"></p><label>Manuell überprüfter Eingang<select id="micconfirm"><option value="Nicht manuell bestätigt">Unklar / nicht bestätigt</option><option>USB-C-Kragenmikrofon</option><option>Internes Mikrofon</option><option>Bluetooth / Headset</option><option>Anderes Mikrofon</option></select></label><p class="muted">Bei unklarem Gerätenamen vorsichtig am externen Mikrofon tippen und Pegel beobachten; alternativ einen Mikrofonvergleich mit Abstand machen. Der Browser kann generische Namen melden. Eine manuelle Bestätigung ist keine automatische Hardwareerkennung. Prüfung vor Teststart beenden; beim Test wird der tatsächliche Audiotrack nochmals erfasst.</p></article><button id="prepare" class="primary">''');s=rep(s,'D · Freie Sprache / Verneinungen (Testset)</option></select></label>','D · Freie Sprache / Verneinungen (Testset)</option><option value="E">E · Eigene Kommentare (Solltexte)</option></select></label><div id="customprompts" hidden><p class="muted">Fünf neue, selbst formulierte Prüfungskommentare eingeben und anschließend möglichst natürlich genau diese Texte diktieren. Die Texte werden als Soll für alle Modelle verwendet.</p>'+''.join(f'<label>Eigener Kommentar {i+1}<textarea id="custom{i}" rows="2" maxlength="250"></textarea></label>' for i in range(5))+'</div>');save('index.html',s)
+          s=get('style.css');s+='\n#micpanel meter{display:block;width:100%;height:1.2rem;margin:.5rem 0}#micpanel p{overflow-wrap:anywhere}#micpanel button{margin-top:.4rem}#customprompts textarea{width:100%;box-sizing:border-box}\n';save('style.css',s)
+          m=json.loads(get('manifest.webmanifest'));m['name']='Ski-Sprachtest V0.11';save('manifest.webmanifest',json.dumps(m,ensure_ascii=False)+'\n')
+          save('v11-mic.js',(src/'v11-mic.js').read_text())
+          print('V0.11 staged; V0.10 verified model archive cache and setup state reused.')
+          V11_FILE_1_END
+          cat > /tmp/ski-v11/test-v11.cjs <<'V11_FILE_2_END'
+          'use strict';
+          const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+          const root=process.argv[2]||__dirname;
+          const {v11Describe,v11Level}=require(path.resolve(root,'v11-mic.js'));
+          const devices=[{deviceId:'internal-private-id',label:'iPhone microphone'},{deviceId:'external-private-id',label:'USB Audio'}];
+          let track={label:'USB Audio',getSettings:()=>({deviceId:'external-private-id',sampleRate:48000,echoCancellation:false}),readyState:'live',muted:false,enabled:true};
+          let d=v11Describe(track,devices,'external-private-id');assert.equal(d.label,'USB Audio');assert.equal(d.selection,'ID bestätigt');assert.equal(d.settings.sampleRate,48000);assert.equal(d.settings.echoCancellation,false);assert.equal(d.available.length,2);assert.ok(!JSON.stringify(d).includes('private-id'));
+          assert.equal(v11Describe(track,devices,'internal-private-id').selection,'abweichende ID');assert.equal(v11Describe(track,devices).selection,'Systemstandard');assert.equal(v11Describe({...track,label:'',getSettings:()=>({})},[],'external-private-id').label,null);assert.equal(v11Describe({...track,label:'',getSettings:()=>({})},[],'external-private-id').selection,'nicht überprüfbar');assert.equal(v11Describe({...track,label:''},devices).label,'USB Audio');
+          assert.equal(v11Level(Float32Array.from([.5,-.5,.5,-.5])).db,-6);assert.equal(v11Level(new Float32Array(512)).db,-100);assert.equal(v11Level(Float32Array.from([1,0])).peak,1);
+          // Real engine wrapper tested with mocked media/Web Audio APIs. No model or microphone required.
+          (async()=>{if(process.argv.includes('--diagnostic-only')){console.log('PASS V0.11: labels, hidden source, exact/mismatched IDs, settings, privacy, meter');return;}
+          let seen=[],stops=0,reject=false;
+          const node=()=>({connect(){},disconnect(){},gain:{value:1},port:{onmessage:null}});
+          class AC{constructor(){this.audioWorklet={addModule:async()=>{}};this.destination={};}async resume(){}async close(){}createMediaStreamSource(){return node();}createGain(){return node();}addEventListener(){}}
+          class AW{constructor(){Object.assign(this,node());}}
+          const t={...track,addEventListener(){},stop(){stops++;}};const stream={getAudioTracks:()=>[t],getTracks:()=>[t]};
+          const ctx={URL,AudioContext:AC,AudioWorkletNode:AW,navigator:{mediaDevices:{getUserMedia:async c=>{seen.push(c);if(reject)throw Error('OverconstrainedError');return stream;}}},module:{exports:{}},console};vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(root,'speech-engine.js'),'utf8'),ctx);const engine=ctx.module.exports;
+          let c=await engine.openCapture();assert.equal(seen[0].audio.deviceId,undefined);engine.closeCapture(c);assert.equal(stops,1);
+          c=await engine.openCapture({deviceId:'external-private-id'});assert.equal(seen[1].audio.deviceId.exact,'external-private-id');const {deviceId,...rest}=seen[1].audio;assert.equal(JSON.stringify(rest),JSON.stringify(seen[0].audio));engine.closeCapture(c);assert.equal(stops,2);
+          reject=true;await assert.rejects(engine.openCapture({deviceId:'external-private-id'}),/OverconstrainedError/);assert.equal(seen.length,3,'no silent fallback to a different input');
+          console.log('PASS V0.11: browser labels and unknown sources, input selection/mismatch, privacy, PCM meter, same audio constraints, capture cleanup, exact selection without fallback');})().catch(e=>{console.error(e);process.exit(1);});
+          V11_FILE_2_END
+          python3 /tmp/ski-v11/upgrade-v11.py _site /tmp/ski-v11
+          for f in _site/*.js; do node --check "$f"; done
+          node /tmp/ski-v11/test-v11.cjs _site
+          # V0.10 archive integrity, setup catalog and SW route tests must still pass.
+          node /tmp/ski-v10/test-v10.cjs _site
+          sed -e 's/ski-runs-v09/ski-runs-v11/g' -e "s/version:'0.9'/version:'0.11'/g" /tmp/ski-v09/test-v09.cjs > /tmp/ski-v11/test-pair-v11.cjs
+          node /tmp/ski-v11/test-pair-v11.cjs _site
+          (cd _site/v09 && sha256sum -c /tmp/ski-v10/v09.sha256)
+          for f in *.html *.js *.css *.webmanifest *.png lexicon.txt; do cmp "$f" "_site/v08/$f"; done
+          grep -q 'TEST 0.11' _site/index.html
+          grep -q 'ski-model-archives-v10' _site/sw.js
+          grep -q 'ski-model-archives-v10' _site/v10-setup.js
+          grep -q 'ski-model-setup-v10' _site/v10-setup.js
+          grep -q 'v11-mic.js' _site/sw.js
+          test "$(du -sb _site | cut -f1)" -lt 1000000000
+          printf '%s\n' 'PASS V0.11 staging and model/cache regression checks; V0.8/V0.9 references unchanged.'
 
       - name: Upload full site to GitHub Pages
         uses: actions/upload-pages-artifact@v4
