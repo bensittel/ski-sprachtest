@@ -1,16 +1,25 @@
-# Ski-Sprachtest V0.6 – Phonetikvergleich
+# Ski-Sprachtest V0.7 – Audiovergleich
 
-## Aktualisierung
-ZIP entpacken, sämtliche Dateien im bestehenden GitHub-Pages-Repository ersetzen, Commit changes. Insbesondere die neue phonetics.js hochladen. PWA online neu laden, bis TEST 0.6 erscheint. Gleiche URL und gleicher Browserspeicher: alte Testläufe bleiben erhalten. V0.5 als Rücksprungpunkt aufheben.
+## Installation / Aktualisierung
+ZIP entpacken; Dateien im bestehenden GitHub-Pages-Repository im Hauptverzeichnis ersetzen bzw. ergänzen (insbesondere `speech-core.js`). Commit changes. PWA online neu laden, bis TEST 0.7 erscheint. Gleiche URL und gleicher Browserspeicher erhalten die alten Testläufe. V0.6 bleibt separat als Rücksprungpunkt. Beim ersten Start Modell/Bibliothek online laden; danach Offline-Test im Flugmodus, WLAN aus. Browser-Caches können durch Betriebssystem oder Browser gelöscht werden.
 
-## Ohne neu zu diktieren
-Vergleich öffnen, „Bisherige Rohtexte mit P0–P3 neu auswerten“ drücken. Ältere H1-/H3-Referenzläufe werden je Aufnahme-ID dedupliziert, Läufe mit technischen Feldfehlern übersprungen; Nachpuffer-Läufe werden nicht erneut ausgewertet. Alte Ergebnisse bleiben unverändert, neue Textanalysen ersetzen nur vorherige Textanalysen. Keine neue Audioanalyse, keine neuen Live- oder Replay-Latenzen. Der Vergleich lässt sich nach Aufnahme auswählen. „Nur P0–P3 Ergebnisse kopieren“ übermittelt die neuen Ergebnisse inklusive Einzelkorrekturen und ihrer Fehlerreduktion. Bei leerem Speicher ist die Neuauswertung nicht möglich.
+## Testablauf
+Automatischer Audiovergleich A1–A4, Skript A (bekannt) oder B (andere Begriffe und Kontrollsätze). Bedingungen notieren. Mikrofon vorbereiten, einmal alle fünf Felder diktieren, anschließend Test beenden & auswerten. Vier unabhängige Vosk-Erkennungen je Feld mit exakt gleichen Feldgrenzen und Sampleanzahl. Kein Nachpuffer. Die Aufnahme bleibt im RAM (max. 120 s) und wird danach verworfen. Ein alter Rohtext kann nicht für den Audiovergleich genutzt werden. Die Auswertung braucht mehr Rechenarbeit als V0.6, da jetzt vier Decodierungen statt einer stattfinden. Die Live-Referenz nutzt unverändertes Audio und geschützte P1-Korrektur; ihre Live-Zeiten sind nicht mit Replay-Zeiten zu verwechseln.
 
-## Neue Tests
-Im Testmodus „Automatischer Vergleich P0–P3“ und Skript A (bekannt) oder B (neue Fachbegriffe und zwei Kontrollsätze) wählen. Mikrofon vorbereiten, einmal alle fünf Felder diktieren und auswerten. Vosk decodiert jedes Feld genau einmal, ohne Nachpuffer; vier Textkorrekturen nutzen denselben Rohtext. Keine Referenzsätze als Eingabe für den Korrekturalgorithmus. Live-Referenz H3 bleibt separat möglich. Die Audiodaten bleiben nur vorübergehend im RAM. Modell, Bibliothek, Mikrofon und Pegelerkennung wie V0.5. Vosk-Betrieb offline vorgesehen, nachdem Modell/Bibliothek geladen und gespeichert sind.
+| Profil | Verfahren |
+| --- | --- |
+| A1 | unveränderte PCM-Samples nach der systemseitigen Mikrofonaufbereitung |
+| A2 | adaptive Pegelanpassung: konstanter Verstärkungsfaktor je Feld |
+| A3 | Hochpass 150 Hz, zweite Ordnung (Butterworth) |
+| A4 | zuerst Hochpass, dann Pegelanpassung |
 
-## Korrekturen
-P0: unveränderte bisherige Phonetik. P1: bekannte Fehlinterpretationen mit zusätzlichem Skikontext, plus P0. P2/P3: P1 plus konservativere bzw. großzügigere Laut-/Schreibähnlichkeit für längere Fachbegriffe; konkurrierende Kandidaten, exakte Begriffe und normale Randwörter werden berücksichtigt. Mehrdeutige Wörter wie Ölwechsel oder Wechsel allein werden nicht als feste Aliasregeln hinterlegt. Korrekturen sind experimentell; keine Garantie gegen falsche Ersetzungen. Die 163 Ausgangsregeln bleiben unverändert. Bewertung nach normalisierter Wortfehlerrate: jeder Eingriff wird als verbessernd, verschlechternd oder neutral klassifiziert, anhand der Veränderung der Fehlerzahl gegenüber dem Solltext (keine semantische Prüfung). Korrekturzeit separat von der Audio-Rechenzeit.
+A2/A4: 90. Perzentil der RMS-Pegel in 20-ms-Fenstern, Ziel 0,035 RMS, Gain nominal 0,25–12×; Peakbegrenzung auf 0,95 kann den Faktor weiter reduzieren. Bei sehr kleinem Referenzpegel (<0,0005) keine zusätzliche Verstärkung. Das sind experimentelle Startwerte, keine validierte Optimierung. Kein echter adaptiver Echtzeit-AGC; eine Streaming-Variante ist erst nach der Auswahl eines Profils zu entwickeln. Der Hochpass kann tieffrequente Windgeräusche reduzieren, nicht sämtliche Windgeräusche entfernen. Pegel, Filter und Modell sind unabhängig von Nutzergerät/Browser definiert. Mikrofon-Constraints gegenüber V0.6 unverändert (AGC und Rauschunterdrückung angefragt); tatsächliche Browser-Einstellungen werden, soweit verfügbar, im Bericht angegeben. Alle vier Profile nutzen dieselbe Aufnahme und damit dieselbe systemseitige Verarbeitung.
+
+## Bericht
+Vergleich öffnen, „Nur V0.7 Audio-Ergebnisse kopieren“ und Bericht teilen. Rohtext- und Finalqualität sowie Fachbegriffe separat, Gain, RMS/Peak vorher/nachher und Aufbereitungszeit je Feld. Alle älteren Läufe bleiben abrufbar. Die alte P0–P3-Textneuauswertung bleibt für V0.6-Experimente erhalten und ist kein V0.7-Audiovergleich.
+
+## Architektur und Fachwortkorrektur
+`speech-core.js` enthält wiederverwendbare PCM-Aufbereitung und Vosk-Decoder ohne DOM- oder Testskript-Abhängigkeit, mit Promise und Abbruchmöglichkeit. `phonetics.js` und `logic.js` enthalten die Korrekturlogik; `paired.js` und `app.js` enthalten Testablauf, Mikrofon-/Modell-Lebenszyklus und Oberfläche. Vollständige modulare Live-Schnittstelle für eine andere PWA ist noch nicht fertig. Die bestehende Ziel-PWA wird nicht geändert. Die 163 Ausgangsregeln bleiben bytegleich. Geschütztes P1 gilt identisch für A1–A4 und Live-Referenz. Automatische Ähnlichkeitskorrektur darf keine Randartikel, Verneinungen oder bereits korrekten Fachbegriffe konsumieren; beobachtete Aliasregeln werden ebenfalls auf Randwörter/Verneinungen geprüft. Eine bekannte Fehlinterpretation mit „nicht“ bleibt dadurch bewusst unkorrigiert. Diese Schutzlogik ist experimentell, keine Garantie gegen alle falschen Korrekturen. Der Solltext wird nur zur Bewertung verwendet.
 
 ## Prüfstand
-JS-Syntax, Testfälle aus den drei bisherigen Rohtexten, Kontrollsätze und Deduplizierung geprüft. Der vollständige Browsertest war durch die Testumgebung blockiert (ERR_BLOCKED_BY_ADMINISTRATOR). Smartphone, Mikrofon, Offline-Cache und echte Vosk-Erkennung dieser Version sind noch nicht verifiziert. Die ausgewerteten bekannten Fehler dienten zur Entwicklung der Regeln; die Ergebnisse sind kein unabhängiger Qualitätsnachweis.
+JS-Syntax, PCM-Sampleanzahl/Feldgrenzen, unveränderte A1-Samples, Gain, Filter bei 16/44,1/48 kHz, Stille, Schutzfälle, simulierte Decoder-Ergebnisse und Abbruch geprüft. Browser-Smoke-Test war durch ERR_BLOCKED_BY_ADMINISTRATOR blockiert; reale Vosk-Erkennung, Safari/Chrome/Firefox auf Smartphones und Offline-Cache dieser Version noch nicht verifiziert. Tests sind unter `tests/test-core.cjs` reproduzierbar (`node tests/test-core.cjs` aus dem Hauptverzeichnis).
