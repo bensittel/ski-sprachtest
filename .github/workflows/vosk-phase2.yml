@@ -126,3 +126,928 @@ jobs:
             fstprint --numeric=true work/generic-normalized.fst work/normalized-arcs.txt
             python3 - <<'PYCODE'
           from pathlib import Path
+          import re
+
+          def table(path):
+              return {w:int(i) for w,i in (line.rsplit(maxsplit=1) for line in Path(path).read_text().splitlines())}
+          expected = table('work/words.txt')
+          actual = table('work/normalized-words.txt')
+          assert actual == expected, 'Normalized model symbol table differs from working table'
+          labels = set()
+          with open('work/normalized-arcs.txt') as f:
+              for line in f:
+                  fields = line.split()
+                  if len(fields) >= 4: labels.update(map(int, fields[2:4]))
+          assert labels == set(map(int, Path('work/original-labels.txt').read_text().split())), 'Normalization altered the set of actual word labels'
+          info = Path('report/02-generic-ngram.txt').read_text()
+          for field in ('well[- ]formed','normalized'):
+              assert re.search(rf'^{field}\s+y\s*$', info, re.M), f'Normalization check failed: {field}'
+          print('Normalized working graph passed symbol, arc-label and normalization checks.')
+          PYCODE
+          } 2>&1 | tee report/02-original.log
+      - name: Prepare V3 training snapshot (406 comments)
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          if test -f model-build/dslv-v3-segmentiert.txt; then
+            cp model-build/dslv-v3-segmentiert.txt work/dslv-v3-segmentiert.txt
+          else
+            cat > work/dslv-v3-segmentiert.txt <<'DSLV_CORPUS_EOF'
+          aufgabenstellung passend zur ziel bewegung
+          methodischer aufbau nachvollziehbar steigerung aber zu schnell
+          mehrfach anforderungen zu früh gesteigert
+          technik aufgabe passt zum lernziel
+          die experimentier aufgabe lässt zu wenig raum zum ausprobieren
+          kontrast zwischen beiden ausführungen gut gewählt
+          kontrast aufgabe nicht auf passende ausführung zurückgeführt
+          mit der rhythmus aufgabe kommt mehr bewegungsfluss in die gruppe
+          partner aufgabe passend zum können der schüler
+          beim spiel bleibt das eigentliche lernziel erkennbar
+          deduktive methode passt ziel bewegung gut vorgegeben
+          induktives vorgehen sinnvoll genutzt
+          die teil lern methode ist hier zielführend die teile werden anschließend verbunden
+          zu wenig differenzierung innerhalb der gruppe
+          die variation der aufgabe verändert die spur anlage nicht den bewegungs schwerpunkt
+          korridor und tempo werden gleichzeitig verändert das ist zu viel auf einmal
+          fächer und girlande passende hin führende aufgaben
+          ablauf form ermöglicht viele wiederholungen
+          aufstellung passt nicht zur demonstration
+          abfahren in doppel reihe kostet unnötig zeit
+          umlauf betrieb gut organisiert
+          nächste variation ohne ausreichende wiederholung
+          die aufgaben passen zum leistungs stand der gruppe
+          lern tempo zu hoch für einzelne schüler
+          die übung wird an die unterschiedlichen voraussetzungen angepasst
+          unterricht klar strukturiert
+          die aufgaben sind nicht durchgehend auf dasselbe lernziel ausgerichtet
+          rückmeldung allgemein nächster versuch ohne klaren schwerpunkt
+          individuelles feedback mit passender übung
+          demonstration aus position der gruppe gut erkennbar
+          mehrfach demonstriert aber zu wenig gefahren
+          erklärung zu lang
+          zu wenig zeit zum ausprobieren
+          der schüler kann den zweck der übung beschreiben
+          die leistungs fortschritte werden erkannt und in der nächsten aufgabe berücksichtigt
+          lern niveau der gruppe richtig eingeschätzt
+          die aufgaben werden bei bedarf vereinfacht
+          start situation nicht ausreichend geklärt
+          das lernziel passt zum aktuellen könnens stand
+          weg vom start zum ziel schlüssig
+          die aufgaben folge ist für die lern stufe aneignen zu anspruchsvoll
+          beim vertiefen fehlen wiederholungen
+          zu wenig variation fürs automatisieren
+          die bewegungs vorstellung ist durch die demonstration klar
+          übungs intensität durchgehend hoch
+          der lernziel schwerpunkt wird unterwegs verändert ohne die aufgabe anzupassen
+          übungs form passend zum lern niveau
+          bewegungs sehen gut hauptfehler erkannt
+          die beobachtung beginnt sinnvoll bei den ski
+          kurven phasen in analyse verwechselt
+          die beschreibung ist richtig die beurteilung geht aber am hauptfehler vorbei
+          korrektur schwerpunkt zu allgemein
+          bewegungs variable nicht konkret benannt
+          die rückmeldung erklärt die wirkung auf die steuer qualität
+          die beratung ist unmittelbar auf den nächsten versuch ausgerichtet
+          nutzwert der aufgabe nicht deutlich
+          die bewegungs analyse bleibt auf einen schwerpunkt konzentriert
+          bei video analyse zu lange im standbild geblieben
+          die bewegung in zeitlupe richtig beurteilt aber zeitlich falsch eingeordnet
+          in der live situation wird zu spät auf den veränderten kurvenverlauf reagiert
+          motorische kompetenz erkennbar aufgaben kompetenz noch nicht
+          unterrichts art erarbeiten klar erkennbar
+          beim verbessern werden zu wenige aufgaben variationen angeboten
+          lernziel in grob form erreicht
+          die schüler bewegen sich schon in richtung fein form
+          variable verfügbarkeit noch nicht gegeben
+          istzustand der gruppe richtig erfasst
+          soll zustand bleibt unklar
+          zeit planung passend zur lehrprobe
+          fahr anteil zu gering
+          die gruppen korrektur passt nicht für alle teilnehmer
+          individuelle korrektur auf hauptfehler ausgerichtet
+          aufgaben auswahl und organisation greifen gut ineinander
+          aufgabe zu weit vom lern inhalt entfernt
+          unterrichts ziel am ende nicht überprüft
+          die lernzielkontrolle ist klar auf den unterricht ausgerichtet
+          beim verbessern zu lange in einfacher situation geblieben
+          die erste aufgabe ist sinnvoll die wiederholung fehlt
+          einstieg knapp übergang zur praxis gelingt
+          der abschluss bezieht sich auf den erzielten lern fortschritt
+          fahrweise situativ angepasst
+          tempo und richtung durchgehend kontrolliert
+          die bewegungs qualität nimmt im steileren gelände ab
+          gute anpassung an wechselnde schnee bedingungen
+          die bewegungs ausführung bleibt bei höherem tempo variabel
+          zu wenig anpassung der spur anlage an die situation
+          kurven fahren flüssig und ökonomisch
+          steuer qualität verändert sich mit untergrund
+          merkmale für optimales kurven fahren klar erkennbar
+          technische ausführung passt nicht zum tempo
+          kurven einfahrt deutlich runder als kurven ausfahrt
+          kurven wechsel beidseitig fließend
+          radius in kurven steuerung kleiner
+          kurven bahn links und rechts unterschiedlich
+          ski bahn deutlich weiter außen als körperschwerpunkt bahn
+          kurven winkel in abschnitt zwei größer
+          kurven zu nah an der fall linie
+          kurven nicht vollständig aus gesteuert
+          korridor nach links verlassen
+          korridor breite stimmt kurven frequenz zu niedrig
+          der korridor wechsel gelingt ohne deutliche tempoverschärfung
+          das fahr tempo bleibt beim wechsel der kurven größe konstant
+          in kurven einfahrt gedriftet erst später geschnitten
+          geschnittene steuerung nicht durchgehend stabil
+          ski stellung ende kurven steuerung enger
+          zu breite offene stellung beim kurven wechsel
+          störende scher stellung im übergang
+          pflug stellung im zweiten kurven teil abgebaut
+          unterstützungs fläche durch größere stand breite verändert
+          kant winkel links und rechts unterschiedlich
+          selbst steuer eigenschaften kaum genutzt
+          ski biegt sich in der steuerung sichtbar durch
+          kurven kräfte nicht gleichmäßig reguliert
+          bei zunehmender fliehkraft fehlt die passende anpassung der kurven lage
+          innen ski zu früh belastet
+          kurven lage wechsel zu abrupt
+          schritt wechsel und kant wechsel zeitlich nicht abgestimmt
+          tempo kontrolle am kurven ende verloren
+          gleichgewichts regulation auch bei wechselnder unterlage gut
+          druck aufbau zu spät
+          druck steigt in kurven steuerung gleichmäßig an
+          zu wenig druck auf außen ski nach fall linie
+          belastung im kurven wechsel zu früh auf innen ski verlagert
+          entlastung abrupt statt fließend
+          mehrbelastung des außen skis kaum erkennbar
+          der körperschwerpunkt bewegt sich nicht weit genug in die neue kurven richtung
+          körperschwerpunkt in kurven einfahrt hinter mittiger position
+          abschnitt zwei bewegungs bereite position verloren
+          zu wenig körperspannung bei zunehmender belastung
+          oberkörper ausgleich erst in kurven ausfahrt
+          oberkörper ausgleich links schwächer
+          vor rück regulation zu umfangreich
+          hoch tief regulation nicht an gelände verlauf angepasst
+          innen außen regulation erst nach wechsel
+          die vor regulation beginnt bereits am ende der kurven steuerung
+          rücklage im nächsten kurven wechsel nicht aufgelöst
+          vorlage zu lange gehalten
+          innen lage nimmt schneller zu als kant winkel
+          oberkörper zu weit zur kurven mitte geneigt
+          antizipation der boden wellen gut erkennbar
+          vor kurven einfahrt fehlt sprunggelenks beugung
+          kniegelenk im kurven wechsel zu steif
+          streckung im hüftgelenk zu abrupt
+          sprunggelenks beugung nicht ausreichend
+          der unterschenkel wird nach vorne bewegt das becken bleibt hinten
+          außen bein zu früh gestreckt
+          innen bein zu wenig gebeugt
+          fuß kippen kaum erkennbar
+          knie kippen erst nach der fall linie
+          zu viel ganz körper kippen ohne passenden oberkörper ausgleich
+          zu starke dreh impulse aus dem oberkörper
+          die kant bewegungen beginnen aus den füßen
+          beine drehen links deutlich schwächer
+          fehlendes beine drehen durch ganz körper drehen kompensiert
+          gegen drehen zu spät
+          innen rotation im hüftgelenk gut sichtbar
+          becken achse und schulter achse kaum gegeneinander verändert
+          oberkörper als fix punkt stabil
+          kant winkel in steuerung nicht weiter erhöht
+          ski verlieren unnötig schnee kontakt
+          bewegungs umfang für kurven größe zu gering
+          timing und umfang passen die richtung der bewegung nicht
+          bewegung nach oben statt nach vorne
+          die bewegung beginnt früh wird aber zu lange fortgesetzt
+          bewegungen zu stark beschleunigt statt verzögert
+          bewegungsgeschwindigkeit in kurven einfahrt zu gering
+          kein durchgehender bewegungsfluss mehrere bewegungs plateaus
+          die bewegungs bereitschaft bleibt auch in der kurven ausfahrt erhalten
+          stabilität auf mobilität gut erkennbar
+          stock einsatz deutlich nach kant wechsel
+          kurven wechsel bei höherer frequenz zunehmend statisch
+          kurven lage in steuerung nicht weiter angepasst
+          schritt wechsel klein passend zum radius
+          zu wenig bewegungs reserve für nächsten wechsel
+          der druck am ende der steuerung wird für die nächste kurve genutzt
+          bewegungen bei drei uhr zu früh beendet
+          bei zwölf uhr fehlt bewegung in neue kurven richtung
+          rechter schwung stärker gedriftet als linker
+          die unterschiede zwischen den beiden kurven richtungen nehmen bei höherem tempo zu
+          alltags motorik sinnvoll aufs gleiten mit ski übertragen
+          gleichgewichts regulation beim geradeaus fahren noch unsicher
+          schussfahrt mit paralleler ski stellung gelingt
+          ski beim anschieben nicht parallel geführt
+          treppen schritt innen kanten zu wenig eingesetzt
+          gräten schritt im flacheren stabil
+          schlittschuh schritte ohne ausreichende gleit phase
+          beim gleiten im pflug ski zu eng
+          ski spitzen beim pflug fahren zu weit auseinander
+          pflug beim bremsen nicht ausreichend vergrößert
+          zu viel ganz körper drehen bei richtungsänderung
+          erste pflug kurve beidseitig gelungen
+          der parcours ist eine passende aufgabe zum anhalten und gleiten
+          die aufgabe zum fuß kippen wird nicht ausreichend vereinfacht
+          beim geradeaus fahren zu statisch
+          pflug kurven zunehmend rhythmisch
+          außen ski erst ende pflug kurve belastet
+          kurven winkel zu klein tempo steigt
+          eigen rhythmus erkennbar beim rhythmus wechsel verloren
+          beim schräg fahren position zu weit hinten
+          seit rutschen mit zu großer drehbewegung eingeleitet
+          beim auf kanten knie kippen gut genutzt
+          pflug phase mit zunehmender sicherheit kürzer
+          nach kurven wechsel zu lange im pflug
+          der übergang zur parallelen ski stellung ist sinnvoll erarbeitet
+          absprung zu spät landung stabil
+          pisten tricks mit zu wenig bewegungs bereitschaft
+          parallele kurven mit variabler spur anlage
+          haupt bewegungen bei größerem radius angepasst
+          außen ski dominanz in gesamter kurven steuerung erkennbar
+          innen ski beim anheben nach innen verdreht
+          position vor kurven wechsel nicht ausreichend stabilisiert
+          bewegungen aus den beinen initiiert
+          der doppel stock einsatz unterstützt die verlagerung in die neue kurven richtung
+          stock einsatz passend zum timing der wechsel bewegungen
+          der körperschwerpunkt wird nach vorne aber nicht genügend in die neue kurven richtung verlagert
+          schritt wechsel zu ausgeprägt
+          der oberkörper ausgleich verändert sich mit dem kurvenradius
+          steuer qualität auch bei veränderter spur anlage stabil
+          auf wellen bahn kurz gleichgewicht verloren
+          hoch tief regulation in mulden zu spät
+          die ski behalten beim überfahren der wellen den boden kontakt
+          absprung aus bewegungs bereiter position
+          ski stellung beim switch fahren zu breit
+          kant bewegungen auf harter piste zu spät
+          fuß kippen und knie kippen früh eingesetzt
+          ski im steilhang zu langsam über fall linie gesteuert
+          berg stemme für situation zu ausgeprägt
+          position beim umsteigen stabil
+          die wechsel bewegungen werden dem sportlichen fahr tempo angepasst
+          druck aufbau in engen kurven zu spät
+          steuer qualität auf harter unterlage wechselhaft
+          beim buckel fahren beine zu spät gebeugt
+          die drehbewegung wird auf der buckelpiste aus den beinen eingeleitet
+          buckel zu häufig umfahren statt ausgeglichen
+          beim überspringen der buckel zu lange ohne schnee kontakt
+          hotline kontrolliert befahren
+          gleichgewichts regulation im tief schnee nur bei geringerem tempo
+          beuge und streck bewegungen im tief schnee zu wenig ausgeprägt
+          oberkörper auch bei kurzen kurven stabil
+          aufgaben steigerung zu groß
+          kontrast aufgabe ohne anschließende rückführung
+          zu viele aufgaben wechsel zu wenig wiederholung
+          die spur anlage wird sinnvoll variiert der bewegungs schwerpunkt bleibt erhalten
+          das lern tempo ist nicht an die gruppe angepasst
+          rückmeldung passend zum individuellen lern stand
+          zu wenig übungs gelegenheiten für einzelne schüler
+          hauptfehler richtig erkannt
+          beobachtung zu unspezifisch
+          beratung ohne bezug zur kurven phase
+          schwerpunktsetzung nicht nachvollziehbar
+          erarbeiten klar erkennbar
+          zu geringer fahr anteil
+          lernzielkontrolle fehlt
+          aufgabenstellung passend organisation umständlich
+          tempo kontrolliert richtung nicht
+          situative anpassung fehlt
+          kurven winkel zu klein
+          links deutlich engerer radius
+          zu wenig aus gesteuert
+          korridor nach rechts verlassen
+          gedriftet statt geschnitten
+          scher stellung im wechsel
+          kant wechsel zu spät
+          druck aufbau zu abrupt
+          körperschwerpunkt zu weit hinten
+          zu wenig oberkörper ausgleich
+          fuß kippen fehlt
+          zu wenig bewegungsfluss über den gesamten kurvenverlauf
+          zu viel gegen drehen zu wenig beine drehen
+          die bewegung erfolgt nach vorne nicht nach oben das passt
+          der bewegungs umfang ist zu gering das tempo passt
+          rechts früher links später
+          zu wenig beugung im sprunggelenk
+          gleiten in stabiler position
+          pflug beim bremsen zu schmal
+          treppen schritt ohne ausreichendes auf kanten
+          pflug phase zu lang
+          stock einsatz zu spät
+          bewegungs bereitschaft auf der wellen bahn fehlt
+          außen ski dominanz deutlich erkennbar
+          steilhang zu langsames steuern über die fall linie
+          buckel zu spät ausgeglichen
+          tief schnee zu wenig beuge und streck bewegungen
+          spur anlage sehr gleichmäßig und rhythmisch
+          spur anlage links und rechts deutlich unterschiedlich
+          vorgegebene korridor breite sauber eingehalten
+          korridor mehrfach deutlich überschritten
+          tempo auch im steilen gut kontrolliert
+          tempo kontrolle im steilen verloren
+          kurven qualität in beiden richtungen konstant
+          steuer qualität einseitig deutlich schwächer
+          druck aufbau früh und dosiert
+          druck aufbau zu spät und zu abrupt
+          bewegungs bereitschaft bis zum letzten schwung erhalten
+          gegen ende der fahrt zunehmend unbeweglich
+          der fahrer passt den bewegungs umfang an das gelände an
+          bewegungs umfang trotz gelände wechsel unverändert
+          kant und drehbewegung sind gut aufeinander abgestimmt
+          kant und drehbewegung zeitlich nicht abgestimmt
+          belastung kontrolliert auf neuen außen ski übertragen
+          neuer außen ski verspätet belastet
+          vor rück regulation auch bei höherem tempo sehr präzise
+          vor rück regulation bei höherem tempo nicht ausreichend
+          wechsel bewegungen auch bei engerer spur anlage gut
+          bei engeren kurven zunehmend hektische bewegungen
+          der stock einsatz unterstützt den bewegungs rhythmus gut
+          stock einsatz stört bewegungs rhythmus
+          im wechselnden schnee bleibt die fahrweise sportlich und kontrolliert
+          situative anpassung im wechselnden schnee fehlt
+          boden wellen vorausschauend ausgeglichen
+          regulation erst nach der boden welle
+          kurven lage gut auf fahr geschwindigkeit abgestimmt
+          kurven lage nicht ausreichend an tempo angepasst
+          hauptfehler schnell und nachvollziehbar eingegrenzt
+          analyse bleibt an neben fehler hängen
+          die wirkung der bewegung auf den kurvenverlauf wird verständlich erklärt
+          zusammenhang bewegung und kurven qualität fehlt
+          mehrere korrektur schwerpunkte gleichzeitig gesetzt
+          die aufgaben variationen bauen sinnvoll aufeinander auf
+          variationen ohne erkennbaren zusammenhang
+          der lern fortschritt wird im weiteren unterricht konsequent berücksichtigt
+          die aufgaben werden trotz aus bleibendem lern fortschritt nicht angepasst
+          die variation macht den unterschied in der bewegung für die schüler erfahrbar
+          effekt der variation für schüler unklar
+          erarbeiten und verbessern sind in der jeweiligen unterrichts art klar umgesetzt
+          unterricht zwischen erarbeiten und verbessern unschlüssig
+          die lernziel definition ergibt sich logisch aus der beobachtung
+          lernziel ohne bezug zur beobachteten ausführung gesetzt
+          die beratung ist konkret und auf die nächste fahrt bezogen
+          beratung ohne konkrete handlungsmöglichkeit
+          die demonstration passt in tempo und umfang zum schüler niveau
+          demonstration deutlich über können der gruppe
+          der lehr versuch bleibt bis zum abschluss klar auf das ziel ausgerichtet
+          abschließende aufgabe überprüft lernziel nicht
+          die rückmeldung benennt timing und richtung sehr präzise
+          zeitpunkt und richtung bei rückmeldung fehlen
+          schön runde kurven gleichmäßige radien
+          saubere spur anlage auch beim abschnitts wechsel
+          sehr kontrollierte kurven ausfahrt
+          guter bewegungsfluss keine auffälligen unterbrechungen
+          stabile position über dem ski
+          sehr gute regulation in den sprunggelenken
+          früher kant wechsel gut dosierter druck aufbau
+          drehbewegungen aus den beinen klar erkennbar
+          sehr harmonische abstimmung der wechsel bewegungen
+          gleichgewicht auch in kurven ausfahrt stabil
+          sehr souveräne tempo wechsel
+          aufgabe mit guten bewegungs reserven gelöst
+          freie abfahrt dynamisch und kontrolliert
+          sehr gute anpassung an gelände übergänge
+          sehr passende aufgaben steigerung
+          gute differenzierung der aufgaben innerhalb der gruppe
+          aufgabe kurz und verständlich erklärt
+          die übungs form ermöglicht viele eigene versuche
+          treffende einschätzung des könnens stands
+          sehr gute beobachtung der ski funktion
+          die ursache wird klar vom sichtbaren fehler unterschieden
+          sehr präzise individuelle korrekturen
+          der nutzen der korrektur wird verständlich gemacht
+          der rote faden bleibt während der lehrprobe gut erkennbar
+          gutes verhältnis erklärung und praktische umsetzung
+          die schüler zeigen einen klaren lern fortschritt
+          die lernzielkontrolle zeigt die verbesserung nachvollziehbar
+          sinnvolle schwerpunktsetzung passend zur situation
+          die rückmeldung ist fachlich klar und knapp
+          kant winkel nicht ausreichend erhöht
+          kant winkel ausreichend erhöht
+          oberkörper ausgleich links fehlt
+          oberkörper ausgleich in beide richtungen vorhanden
+          körperschwerpunkt zu weit nach hinten verlagert
+          körperschwerpunkt rechtzeitig nach vorne bewegt
+          druck aufbau in kurven einfahrt zu abrupt
+          druck aufbau in kurven einfahrt gut dosiert
+          abschnitt zwei tempo nicht kontrolliert
+          abschnitt zwei tempo gut kontrolliert
+          hauptfehler falsch eingeordnet
+          hauptfehler richtig eingeordnet
+          aufgaben variation nicht ausreichend
+          aufgaben variation ausreichend
+          lernziel nicht erreicht kontrolle fehlt
+          lernziel erreicht und überprüft
+          rückmeldung nicht konkret auf bewegung bezogen
+          rückmeldung konkret auf bewegung bezogen
+          aufgabe dem können nicht angepasst
+          aufgabe dem können gut angepasst
+          fahr anteil zu gering erklärungen zu lang
+          fahr anteil hoch erklärungen kurz
+          kurven lage früh und harmonisch
+          kant wechsel zu spät und zu wenig bewegungs umfang
+          gute gleichgewichts regulation über sprunggelenk und knie
+          außen ski belastung in kurven ausfahrt zu gering
+          körperschwerpunkt bleibt beim kurven wechsel zu weit hinten
+          timing der bewegungen sehr gut an hang neigung angepasst
+          abschnitt zwei korridor überschritten und schneller geworden
+          kurven wechsel gut kurven steuerung zu passiv
+          dreh und kant bewegungen sehr gut abgestimmt
+          insgesamt dynamisch oberkörper ausgleich fehlt
+          erklärungen zu lange zu wenig zum fahren kommen
+          die aufgabenstellungen sind verständlich und dem können der schüler angepasst
+          demonstration zeigt nicht entscheidende bewegungs merkmal
+          zu wenig individuelle rückmeldungen zur bewegungs ausführung
+          aufgaben bauen aufeinander auf und führen zum lernziel
+          gelände form für aufgabe zu anspruchsvoll
+          aufgabenstellung zielführend aber organisation kostet zu viel zeit
+          lernerfolg überprüft und aufgaben entsprechend angepasst
+          beobachtung ist treffend abgeleitete korrektur zu allgemein
+          DSLV_CORPUS_EOF
+          fi
+      - name: Verify exact V3 corpus and actual word-label coverage
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          echo '6b2a8341758c2fd9c15d5d29ca0dd9a9ce8b04798e8f27ca7857e238b6100512  work/dslv-v3-segmentiert.txt' | sha256sum -c -
+          python3 - <<'PYCODE' | tee report/03-corpus.txt
+          from pathlib import Path
+          import hashlib
+          lines = Path('work/dslv-v3-segmentiert.txt').read_text(encoding='utf-8').splitlines()
+          assert len(lines)==406 and len(set(lines))==406 and all(s.strip() for s in lines)
+          words = {w:int(i) for w,i in (l.rsplit(maxsplit=1) for l in Path('work/words.txt').read_text().splitlines())}
+          labels = set(map(int, Path('work/original-labels.txt').read_text().split()))
+          tokens = {w for line in lines for w in line.split()}
+          missing = {w for w in tokens if w not in words or words[w] not in labels}
+          if missing:
+              raise SystemExit('Corpus includes tokens not on original graph arcs: '+str(len(missing)))
+          assert all(not w.startswith(('<','[' ,'#')) for w in tokens)
+          print('Corpus SHA256:', hashlib.sha256(Path('work/dslv-v3-segmentiert.txt').read_bytes()).hexdigest())
+          print('Comments:',len(lines),'Tokens:',sum(len(s.split()) for s in lines),'Distinct tokens:',len(tokens))
+          print('All corpus tokens are present in the original graph arc-label set.')
+          PYCODE
+      - name: Compile domain trigram model and four candidate graphs
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="/tmp/vosk-fst-plugins${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          {
+            farcompilestrings --fst_type=vector --entry_type=line --token_type=symbol --symbols=work/words.txt --keep_symbols=true work/dslv-v3-segmentiert.txt work/domain.far
+            ngramcount --order=3 work/domain.far work/counts.fst
+            ngrammake --method=witten_bell --check_consistency=true work/counts.fst work/domain.fst
+            ngraminfo work/domain.fst | tee report/04-domain-ngram.txt
+            cp work/generic-normalized.fst work/merged-00.fst
+            for pair in '10 0.9 0.1' '30 0.7 0.3' '50 0.5 0.5'; do
+              read -r tag alpha beta <<< "$pair"
+              ngrammerge --method=model_merge --normalize=true --check_consistency=true --alpha="$alpha" --beta="$beta" --ofile="work/merged-$tag.fst" work/generic-normalized.fst work/domain.fst
+            done
+            for tag in 00 10 30 50; do
+              ngraminfo "work/merged-$tag.fst" | tee "report/05-ngram-$tag.txt"
+              fstconvert --fst_type=ngram "work/merged-$tag.fst" "work/Gr-$tag.fst"
+              fstinfo "work/Gr-$tag.fst" | tee "report/06-fst-$tag.txt"
+              fstsymbols --save_osymbols="work/words-$tag.txt" "work/Gr-$tag.fst" "work/symbol-copy-$tag.fst"
+              fstprint --numeric=true "work/Gr-$tag.fst" "work/arcs-$tag.txt"
+              python3 - "$tag" <<'PYCODE'
+          from pathlib import Path
+          import re,sys
+          tag=sys.argv[1]
+          def table(path):
+              pairs=[line.rsplit(maxsplit=1) for line in Path(path).read_text().splitlines()]
+              return {w:int(i) for w,i in pairs if w not in ('<s>','</s>')}
+          assert table('work/words.txt') == table(f'work/words-{tag}.txt'), 'Ordinary word IDs changed'
+          labels=set()
+          with open(f'work/arcs-{tag}.txt') as f:
+              for line in f:
+                  parts=line.split()
+                  if len(parts)>=4: labels.update(map(int,parts[2:4]))
+          assert labels==set(map(int,Path('work/original-labels.txt').read_text().split())), 'Arc-label coverage changed'
+          assert labels.isdisjoint({223399,223400}), 'Sentence boundary ID on actual arc'
+          for name in ('04-domain-ngram.txt',f'05-ngram-{tag}.txt'):
+              info=Path('report',name).read_text()
+              for field in ('well-formed','normalized'):
+                  assert re.search(rf'^{field}\s+y\s*$',info,re.M), f'{name}: {field} check failed'
+          info=Path(f'report/06-fst-{tag}.txt').read_text()
+          for field,value in [('fst type','ngram'),('arc type','standard'),('error','n'),('acceptor','y'),('input label sorted','y')]:
+              assert re.search(rf'^{field}\s+{value}\s*$',info,re.M), f'{tag}: {field} check failed'
+          print('PASS',tag,'ordinary symbol IDs, actual arc labels, ngram structure and normalization.')
+          PYCODE
+              rm "work/arcs-$tag.txt" "work/symbol-copy-$tag.fst"
+            done
+          } 2>&1 | tee report/07-build.log
+      - name: Package complete models (tar.gz) and verify untouched components
+        run: |
+          set -euo pipefail
+          mkdir -p phase2-output
+          python3 - <<'PYCODE' | tee report/08-packaging.txt
+          from pathlib import Path
+          import gzip, hashlib, json, shutil, tarfile
+          orig=Path('work/vosk-model-small-de-0.15')
+          def digest(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
+              return h.hexdigest()
+          def files(root):
+              return {str(p.relative_to(root)):digest(p) for p in root.rglob('*') if p.is_file()}
+          original=files(orig)
+          manifest={'source_model':'vosk-model-small-de-0.15','source_zip_sha256':digest(Path('work/original.zip')),'corpus':'DSLV V3 segmented experimental','corpus_sha256':digest(Path('work/dslv-v3-segmentiert.txt')),'comments':406,'validation':'FST structure only; native and browser recognition not verified','models':[]}
+          for tag in ('00','10','30','50'):
+              name='vosk-model-small-de-0.15-'+('normalized' if tag=='00' else 'dslv-'+tag)
+              root=Path('work')/name
+              shutil.copytree(orig,root)
+              shutil.copyfile(Path('work')/f'Gr-{tag}.fst',root/'graph/Gr.fst')
+              current=files(root)
+              assert set(current)==set(original)
+              assert all(current[k]==original[k] for k in original if k!='graph/Gr.fst'), 'Unexpected change outside Gr.fst'
+              archive=Path('phase2-output')/(name+'.tar.gz')
+              def stable(member):
+                  member.mtime=0
+                  member.uid=member.gid=0
+                  member.uname=member.gname=''
+                  return member
+              with archive.open('wb') as raw:
+                  with gzip.GzipFile(filename='',mode='wb',fileobj=raw,mtime=0,compresslevel=6) as gz:
+                      with tarfile.open(fileobj=gz,mode='w') as tar:
+                          tar.add(root,arcname=name,filter=stable)
+              with tarfile.open(archive,'r:gz') as tar:
+                  assert {m.name for m in tar.getmembers() if m.isfile()}=={name+'/'+k for k in original}
+                  for member in tar.getmembers():
+                      if not member.isfile(): continue
+                      with tar.extractfile(member) as f:
+                          h=hashlib.sha256()
+                          for chunk in iter(lambda:f.read(1024*1024),b''): h.update(chunk)
+                      assert h.hexdigest()==current[member.name[len(name)+1:]], 'Archive content mismatch'
+              sha=digest(archive)
+              target=archive.with_name(name+'-'+sha[:12]+'.tar.gz')
+              archive.rename(target)
+              archive=target
+              entry={'name':name,'archive':archive.name,'domain_weight':int(tag)/100,'general_weight':1-int(tag)/100,'bytes':archive.stat().st_size,'sha256':digest(archive),'graph_sha256':current['graph/Gr.fst']}
+              manifest['models'].append(entry)
+              print('PASS',name,entry['bytes'],'bytes; only Gr.fst replaced')
+              shutil.rmtree(root)
+          Path('phase2-output/manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          Path('report/RESULT.txt').write_text('Four experimental models structurally validated and packaged. Native Vosk load, decoding quality and browser/offline compatibility still need testing.\n')
+          PYCODE
+      - name: Native Vosk compatibility and decoding smoke test
+        run: |
+          set -euo pipefail
+          {
+            apt-get install -y --no-install-recommends python3-venv espeak-ng sox
+            python3 -m venv work/native-venv
+            work/native-venv/bin/python -m pip install --disable-pip-version-check 'vosk==0.3.45'
+            mkdir -p work/smoke-audio
+            espeak-ng -v de -s 140 -w work/smoke-audio/general-source.wav 'Heute scheint die Sonne und morgen gehen wir wieder nach Hause.'
+            espeak-ng -v de -s 140 -w work/smoke-audio/ski-source.wav 'Die Ski drehen zu spät und der Druck auf dem Außenski ist zu gering.'
+            for name in general ski; do
+              sox "work/smoke-audio/$name-source.wav" -r 16000 -c 1 -b 16 -e signed-integer "work/smoke-audio/$name.wav" pad 0.2 0.5
+            done
+            work/native-venv/bin/python - <<'PYCODE'
+          from pathlib import Path
+          import gc, hashlib, json, tarfile, tempfile, time, wave
+          from vosk import Model, KaldiRecognizer, SetLogLevel
+          SetLogLevel(0)
+          output=Path('phase2-output')
+          manifest=json.loads((output/'manifest.json').read_text())
+          references={'general':'heute scheint die sonne und morgen gehen wir wieder nach hause',
+                      'ski':'die ski drehen zu spät und der druck auf dem außenski ist zu gering'}
+          audio={}
+          for name in references:
+              p=Path('work/smoke-audio')/(name+'.wav')
+              with wave.open(str(p),'rb') as w:
+                  assert (w.getnchannels(),w.getsampwidth(),w.getframerate(),w.getcomptype())==(1,2,16000,'NONE')
+                  audio[name]=w.readframes(w.getnframes())
+          def digest(p):
+              with p.open('rb') as f:
+                  h=hashlib.sha256()
+                  for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+                  return h.hexdigest()
+          def recognize(root):
+              start=time.monotonic()
+              model=Model(str(root))
+              loaded=round((time.monotonic()-start)*1000)
+              results={}
+              for name,pcm in audio.items():
+                  rec=KaldiRecognizer(model,16000)
+                  parts=[]
+                  start=time.monotonic()
+                  for i in range(0,len(pcm),8000):
+                      if rec.AcceptWaveform(pcm[i:i+8000]):
+                          parts.append(json.loads(rec.Result()).get('text',''))
+                  parts.append(json.loads(rec.FinalResult()).get('text',''))
+                  text=' '.join(p for p in parts if p).strip()
+                  results[name]={'reference':references[name],'recognized':text,'decode_ms':round((time.monotonic()-start)*1000)}
+                  # Not a quality threshold: require that actual speech decoding produces words.
+                  assert len(text.split())>=2, f'{root.name}: empty/too-short decoding for {name}: {text!r}'
+                  del rec
+              del model
+              gc.collect()
+              return {'load_ms':loaded,'samples':results}
+          result={'engine':'native Vosk 0.3.45','audio':'same two synthetic German eSpeak NG utterances; not a quality benchmark','original':recognize(Path('work/vosk-model-small-de-0.15')),'candidates':{}}
+          expected={0,0.1,0.3,0.5}
+          assert len(manifest['models'])==4 and {x['domain_weight'] for x in manifest['models']}==expected
+          for entry in manifest['models']:
+              name=entry['name']; archive=output/entry['archive']
+              assert archive.name==entry['archive'] and archive.stat().st_size==entry['bytes'] and digest(archive)==entry['sha256']
+              with tempfile.TemporaryDirectory(dir='work') as temp:
+                  with tarfile.open(archive,'r:gz') as tar:
+                      for member in tar.getmembers():
+                          parts=Path(member.name).parts
+                          assert parts and parts[0]==name and '..' not in parts and not Path(member.name).is_absolute()
+                          assert member.isfile() or member.isdir()
+                      tar.extractall(temp)
+                  root=Path(temp)/name
+                  assert digest(root/'graph/Gr.fst')==entry['graph_sha256']
+                  result['candidates'][name]=recognize(root)
+              print('NATIVE PASS',name, json.dumps(result['candidates'][name],ensure_ascii=False),flush=True)
+          result['status']='pass'
+          report=json.dumps(result,ensure_ascii=False,indent=2)+'\n'
+          Path('report/native-smoke.json').write_text(report)
+          (output/'native-smoke.json').write_text(report)
+          manifest['validation']='FST structure and native Vosk 0.3.45 synthetic audio decoding passed; browser/offline and human speech quality not verified'
+          manifest['native_smoke']='native-smoke.json'
+          (output/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          Path('report/RESULT.txt').write_text('All four experimental archives passed structural and native Vosk loading/decoding checks. Browser/offline and human speech quality not verified.\n')
+          PYCODE
+          } 2>&1 | tee report/09-native-smoke.log
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vosk-phase2-report
+          path: report/
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Upload complete experimental models
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vosk-phase2-models
+          path: phase2-output/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  prepare-pages:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+      actions: read
+    steps:
+      - name: Checkout frozen V0.8 reference
+        uses: actions/checkout@v4
+        with:
+          ref: c5d4bc62c66d077072ca8606ad53338c4fb16c87
+          persist-credentials: false
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Download tested models within GitHub Actions
+        uses: actions/download-artifact@v4
+        with:
+          name: vosk-phase2-models
+          path: phase2-output
+      - name: Stage current PWA and verified model assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site/models/phase2
+          cp -- *.html *.js *.css *.webmanifest *.png lexicon.txt _site/
+          if test -d models; then cp -a models/. _site/models/; fi
+          rm -rf _site/models/phase2
+          mkdir -p _site/models/phase2
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import hashlib,json,shutil
+          src=Path('phase2-output'); dest=Path('_site/models/phase2')
+          manifest=json.loads((src/'manifest.json').read_text())
+          report=json.loads((src/'native-smoke.json').read_text())
+          assert report['status']=='pass'
+          assert len(manifest['models'])==4 and {m['domain_weight'] for m in manifest['models']}=={0,0.1,0.3,0.5}
+          assert set(report['candidates'])=={m['name'] for m in manifest['models']}
+          for m in manifest['models']:
+              archive=m['archive']; assert Path(archive).name==archive and archive.endswith('.tar.gz')
+              p=src/archive
+              assert p.stat().st_size==m['bytes']
+              with p.open('rb') as f:
+                  assert hashlib.file_digest(f,'sha256').hexdigest()==m['sha256']
+              shutil.copyfile(p,dest/archive)
+          for file in ('manifest.json','native-smoke.json'):
+              shutil.copyfile(src/file,dest/file)
+          print('Pages assets:',*[p.name for p in dest.iterdir()])
+          PYCODE
+          test -s _site/index.html
+          test -s _site/sw.js
+          test -s _site/models/phase2/manifest.json
+      - name: Stage V0.9 and preserve V0.8 reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c5d4bc62c66d077072ca8606ad53338c4fb16c87"
+          node tests/test-core.cjs
+          node tests/test-v08.cjs
+          mkdir -p _site/v08 /tmp/ski-v09
+          cp -- *.html *.js *.css *.webmanifest *.png lexicon.txt _site/v08/
+          if test -d models; then cp -a models _site/v08/; fi
+          for f in *.html *.js *.css *.webmanifest *.png lexicon.txt; do cmp "$f" "_site/v08/$f"; done
+          cat > /tmp/ski-v09/v09-models.js <<'V09_FILE_0_END'
+          'use strict';
+          // V0.9 model catalog. Only models that passed the CI native smoke test are accepted.
+          const V09_WEIGHTS=[0,.1,.3,.5];
+          const V09_NAMES=['Original','Normalisiert','Ski 10','Ski 30','Ski 50'];
+          const v09Variant=(index,corrected)=>'V09-M'+(index*2+(corrected?2:1));
+          function variantLabel(r){return String(r.variant||r.mode).replace(/^V09-/,'');}
+          function v09ParseManifest(m,baseUrl){
+           if(!m||m.source_model!=='vosk-model-small-de-0.15'||m.comments!==406||m.native_smoke!=='native-smoke.json'||!Array.isArray(m.models)||m.models.length!==4||!String(m.validation).includes('native Vosk 0.3.45'))throw Error('Modellmanifest unvollständig oder nicht validiert');
+           const models=V09_WEIGHTS.map((w,i)=>{
+            const hits=m.models.filter(x=>x.domain_weight===w);if(hits.length!==1)throw Error('Modellgewicht fehlt oder ist doppelt: '+w);
+            const x=hits[0],name='vosk-model-small-de-0.15-'+(i===0?'normalized':'dslv-'+Math.round(w*100));
+            if(x.name!==name||typeof x.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(x.sha256)||x.archive!==name+'-'+x.sha256.slice(0,12)+'.tar.gz'||!Number.isSafeInteger(x.bytes)||x.bytes<1000000||x.bytes>100*1024*1024)throw Error('Ungültige Modelldatei: '+name);
+            return {...x,id:name,label:V09_NAMES[i+1],url:new URL('models/phase2/'+x.archive,baseUrl).href,method:'ngram-interpolation',weight:w};
+           });
+           return {models,corpusSha256:m.corpus_sha256};
+          }
+          function v09Tasks(manifest,full,baseUrl){
+           const tasks=[{label:'Original',id:'vosk-model-small-de-0.15',url:baseUrl,index:0,weight:null}];
+           if(full){if(!manifest||manifest.models.length!==4)throw Error('Vier geprüfte Modelle erforderlich');for(const [i,m] of manifest.models.entries())tasks.push({...m,index:i+1});}
+           return tasks;
+          }
+          function releaseV09Model(){if(model){try{model.terminate();}catch(e){console.warn('Modell konnte nicht sauber beendet werden',e);}finally{model=null;modelUrl='';modelInfo=null;}}}
+          async function readV09Manifest(){
+           try{const r=await fetch('models/phase2/manifest.json',{cache:'no-store'});if(!r.ok)throw Error('Manifest fehlt');skiManifest=v09ParseManifest(await r.json(),location.href);const total=skiManifest.models.reduce((n,x)=>n+x.bytes,0);$('modelstatus').textContent=`Vier geprüfte Modellarchive verfügbar · ${(total/1048576).toFixed(0)} MiB zusätzlich zum Original. Browser-/Offline-Test noch erforderlich.`;$('mode').querySelector('[value=P8]').disabled=false;if(!run&&!preparing&&$('mode').value==='P')$('mode').value='P8';}
+           catch(e){skiManifest=null;$('modelstatus').textContent='Erweiterte Modelle nicht verfügbar: '+e.message+'. Originalvergleich möglich.';$('mode').querySelector('[value=P8]').disabled=true;if($('mode').value==='P8')$('mode').value='P';}
+           controls();
+          }
+          async function prepareV09Offline(){
+           if(run||preparing||loadingModel||!skiManifest)return;preparing=true;controls();let failed=[],loaded=[];
+           try{const tasks=v09Tasks(skiManifest,true,MODEL);for(const t of tasks){try{status('Offline-Vorbereitung: '+t.label+' ('+(t.index+1)+'/5)');await loadModel(t.url);loaded.push(t);}catch(e){failed.push(t.label+': '+e.message);}finally{releaseV09Model();}}
+           let cacheStatus='Cache nicht überprüfbar';try{if('caches'in globalThis&&navigator.serviceWorker?.controller){let missing=[];for(const u of [LIB,...tasks.map(t=>t.url)])if(!await caches.match(u))missing.push(u===LIB?'Vosk-Bibliothek':tasks.find(t=>t.url===u)?.label);const mf=await caches.match(new URL('models/phase2/manifest.json',location.href).href);if(!mf)missing.push('Manifest');cacheStatus=missing.length?'Nicht im Browser-Cache bestätigt: '+missing.join(', '):'Alle Modellarchive, Manifest und Vosk-Bibliothek im Cache gefunden';}}
+           catch(e){cacheStatus='Cache nicht überprüfbar: '+e.message;}
+           status(loaded.length+'/5 Modelle im Browser geladen. '+cacheStatus+'. '+(failed.length?'Fehler: '+failed.join(' | '):'Jetzt Flugmodus, PWA ganz schließen und erneut öffnen.'));
+           }finally{preparing=false;controls();}
+          }
+          if(typeof module!=='undefined')module.exports={v09ParseManifest,v09Tasks,v09Variant,V09_NAMES};
+          V09_FILE_0_END
+          cat > /tmp/ski-v09/v09-pair-tail.js <<'V09_FILE_1_END'
+          function pairResult(base,decoded,variant,info){
+           const number=Number(variant.replace(/^V09-M/,''));const corrected=number%2===0;
+           const fields=base.fields.map((f,i)=>{const d=decoded[i];const {rec,parts,partial,pending,finalRequested,seenAudio,levelCandidate,levelSamples,quietSamples,voiceActive,captureInterrupted,audioEnded,...clean}=f;
+           const field={...clean,raw:d.raw,text:d.raw,first:null,final:null,insert:null,replayFirst:d.replayFirst,replayFinal:d.replayFinal,replayTotal:d.replayTotal,replaySamples:d.samples};return corrected?audioField(field,rules,phoneticTerms):field;});
+           const {skiManifest,...safe}=base;return {...safe,version:'0.9',variant,phonetic:corrected,correctionProfile:corrected?'P1 geschützt':'Aus (auch keine Lexikonkorrektur)',audioMode:'ref',audioProfile:null,modelProfile:info.label,modelInfo:info,fields};
+          }
+          async function analyzePair(){
+           if(pairStarted||!run||!['P','P8'].includes(run.variant))return;
+           pairStarted=true;const g=generation,base=run,rate=base.sampleRate,chunks=pairChunks,bounds=boundaries.map(b=>({...b}));stopCapture();const results=[],failures=[];
+           try{
+            if(bounds.length!==6||bounds.some((b,i)=>b.i!==(i===5?-1:i))||bounds.slice(1).some((b,i)=>b.frame<=bounds[i].frame))throw Error('Ungültige Feldgrenzen');
+            const id=base.date+'-'+Math.random().toString(36).slice(2,8),saved={...base,testType:'paired',pairId:id,recordedSeconds:Math.round((bounds[5].frame-bounds[0].frame)/rate*100)/100};
+            const tasks=v09Tasks(base.skiManifest,base.variant==='P8',MODEL);
+            for(const task of tasks){
+             if(g!==generation)return;
+             try{
+              status(`Modell ${task.index+1}/${tasks.length}: ${task.label} wird geladen …`);
+              const info={...await loadModel(task.url),id:task.id,label:task.label,weight:task.weight,bytes:task.bytes??null,sha256:task.sha256??null,method:task.method||'original'};
+              if(g!==generation)return;
+              const decoded=[];
+              for(let i=0;i<5;i++){if(g!==generation)return;status(`Modell ${task.index+1}/${tasks.length} · ${task.label} · Feld ${i+1}/5`);const d=await decodePairField(model,rate,chunks,bounds[i].frame,bounds[i+1].frame,g);if(d.samples!==bounds[i+1].frame-bounds[i].frame)throw Error('Abweichende Sampleanzahl');decoded.push(d);}
+              for(const corrected of [false,true])results.push(pairResult(saved,decoded,v09Variant(task.index,corrected),info));
+             }catch(e){if(g!==generation)return;failures.push(task.label+': '+e.message);}
+             finally{releaseV09Model();}
+            }
+            if(g!==generation)return;
+            if(!results.length)throw Error(failures.join(' | ')||'Kein Modell ausgewertet');
+            const warning=failures.length?'Nicht ausgewertete Modelle: '+failures.join(' | '):null;
+            for(const r of results){r.expectedVariants=tasks.length*2;r.comparisonWarning=warning;r.modelFailures=[...failures];}
+            runs.unshift(...results);let ok=true;try{put('ski-runs-v09',runs);}catch{ok=false;}
+            chosenPair=id;cleanup();run=null;finishing=false;active=-1;next=0;for(const r of results)selected[r.variant]=0;controls();status(`${results.length}/${tasks.length*2} Varianten ausgewertet.`+(warning?' '+warning:'')+(ok?'':' Speicher voll: nur bis zum Schließen.'));tab('compare');
+           }catch(e){if(g===generation){cleanup();run=null;finishing=false;active=-1;next=0;renderFields();controls();status('Vergleich fehlgeschlagen: '+e.message);}}
+           finally{chunks.length=0;}
+          }
+          if(typeof module!=='undefined')module.exports={pairSlices};
+          V09_FILE_1_END
+          cat > /tmp/ski-v09/v09-summary.js <<'V09_FILE_2_END'
+          // Results remain version-qualified in storage. Display familiar M1–M10 labels.
+          function renderV09PairSummary(host){
+           const pairs=[...new Map(runs.filter(r=>r.pairId).map(r=>[r.pairId,r])).values()];const latest=pairs.find(r=>r.pairId===chosenPair)||pairs[0];if(!latest)return;
+           const group=runs.filter(r=>r.pairId===latest.pairId).sort((a,b)=>variantLabel(a).localeCompare(variantLabel(b),'de',{numeric:true}));
+           const box=el('article',null,'result');box.append(el('h2','Automatischer Vergleich · V'+(latest.version||'—')),el('p',new Date(latest.date).toLocaleString('de-DE')+' · '+(latest.recordedSeconds??'—')+' s · '+(latest.testType==='text-reanalysis'?'Rohtext-Neuauswertung':'dieselbe Aufnahme'),'muted'));
+           const select=el('select');select.setAttribute('aria-label','Vergleichsaufnahme auswählen');for(const r of pairs){const opt=el('option',new Date(r.date).toLocaleString('de-DE')+' · V'+(r.version||'—')+' · '+(r.conditions||'ohne Notiz'));opt.value=r.pairId;select.append(opt);}select.value=latest.pairId;select.onchange=()=>{chosenPair=select.value;renderCompare();};box.append(select);
+           if(latest.comparisonWarning)box.append(el('p',latest.comparisonWarning,'extra'));
+           if(latest.expectedVariants)box.append(el('p',`${group.length}/${latest.expectedVariants} Varianten ausgewertet`,'muted'));
+           const table=el('table',null,'pair-table');const tr=el('tr');for(const h of ['Variante','Erkennung','Fachwörter','Fehler'])tr.append(el('th',h));table.append(tr);
+           for(const r of group){const a=r.fields.map(f=>qualityAlign(f.prompt||SCRIPT[f.i],f.text||'')),err=a.reduce((n,x)=>n+x.errors,0),total=a.reduce((n,x)=>n+x.total,0),fq=fachScore(r.fields),row=el('tr');for(const v of [variantLabel(r)+' · '+(r.modelInfo?.label||MODES[r.variant]||r.variant)+(r.version==='0.9'?(r.phonetic?' / P1':' / roh') : ''),score(err,total)+' %',fq.correct+'/'+fq.total,String(err)])row.append(el('td',v));table.append(row);}box.append(table);
+           box.append(el('p','Identische Aufnahme und Feldgrenzen; Rohtext je Modell genau einmal erkannt, danach optional P1. Replay-Zeiten sind keine Live-Latenzen. Aussageänderungen (z. B. Verneinung, Richtung, Intensität) bitte anhand Soll/Ist prüfen.','muted'));
+           for(let i=0;i<latest.fields.length;i++){const d=el('details');d.append(el('summary','Satz '+(i+1)+' · '+(latest.fields[i].prompt||SCRIPT[i])));for(const r of group){const f=r.fields[i];if(!f)continue;const a=qualityAlign(f.prompt||SCRIPT[i],f.text||'');const block=el('div',null,'v09-sentence');block.append(el('strong',variantLabel(r)+' · '+(r.modelInfo?.label||MODES[r.variant]||r.variant)+(r.version==='0.9'?(r.phonetic?' / P1':' / roh'):'')+' · '+a.errors+' Fehler'),el('p','Soll: '+(f.prompt||SCRIPT[i])),el('p','Ist: '+(f.text||'—')));if(a.errors){const delta=el('p','Abweichungen: ');for(const o of a.ops){if(o.kind==='ok')continue;const e=el('strong',o.kind==='del'?'− '+o.a:o.kind==='ins'?'+ '+o.b:o.a+' → '+o.b,'extra');delta.append(e,document.createTextNode('  '));}block.append(delta);}if(f.raw!==f.text)block.append(el('p','Roh: '+(f.raw||'—'),'muted'));d.append(block);}box.append(d);}host.append(box);
+          }
+          V09_FILE_2_END
+          cat > /tmp/ski-v09/upgrade.py <<'V09_FILE_3_END'
+          from pathlib import Path
+          import json, sys
+          root=Path(sys.argv[1]); source=Path(sys.argv[2])
+          def get(name): return (root/name).read_text(encoding='utf-8')
+          def save(name,s): (root/name).write_text(s,encoding='utf-8')
+          def rep(s,a,b,count=1):
+              actual=s.count(a)
+              if actual!=count: raise ValueError(f'Unexpected source match count {actual} != {count}: {a[:180]}')
+              return s.replace(a,b)
+          def block(s,start,end,replacement):
+              if s.count(start)!=1 or s.count(end)!=1:raise ValueError('Missing or ambiguous function: '+start)
+              a=s.index(start); b=s.index(end,a+len(start));return s[:a]+replacement+'\n'+s[b:]
+          # V0.8 files are copied unchanged to /v08/ before this transformation.
+          s=get('app.js')
+          s=rep(s,"const MODEL=SkiSpeechEngine.BASE, LIB=SkiSpeechEngine.LIB;","const MODEL=SkiSpeechEngine.BASE, LIB=SkiSpeechEngine.LIB;\nfor(let i=0;i<V09_NAMES.length;i++){MODES[v09Variant(i,false)]=V09_NAMES[i]+' · ohne Korrektur';MODES[v09Variant(i,true)]=V09_NAMES[i]+' · P1 geschützt';}")
+          s=rep(s,"runs=get('ski-runs-v1',[])","runs=get('ski-runs-v09',null)??get('ski-runs-v1',[])")
+          s=rep(s,"put('ski-runs-v1',runs)","put('ski-runs-v09',runs)")
+          s=rep(s,"version:'0.8',variant:choice","version:'0.9',variant:choice")
+          s=rep(s,"$('prepare').disabled=busy||!lexReady;","$('prepare').disabled=busy||!lexReady||($('mode').value==='P8'&&!skiManifest);")
+          s=block(s,'async function readSkiManifest(){','async function prepare(){','async function readSkiManifest(){await readV09Manifest();}')
+          s=rep(s,"if(run||preparing||loadingModel||!lexReady)return;const choice=$('mode').value, mode='C';","if(run||preparing||loadingModel||!lexReady)return;const choice=$('mode').value, mode='C';if(choice==='P8'&&!skiManifest){status('Modellmanifest fehlt. Originalvergleich wählen.');return;}")
+          s=block(s,'function renderPairSummary(host){','function renderCompare(){','function renderPairSummary(host){renderV09PairSummary(host);}')
+          s=rep(s,"Object.entries(MODES)){if(!","Object.entries(MODES).sort(([a],[b])=>Number(b.startsWith('V09-'))-Number(a.startsWith('V09-')))){if(!")
+          s=rep(s,"/^M[1-4]$/.test(mode)","/^V09-M(?:[1-9]|10)$/.test(mode)",2)
+          s=rep(s,"?name:'Ältere Läufe · '","?mode.replace(/^V09-/,'')+' · '+name:'Ältere Läufe · '")
+          s=rep(s,"['M3','M4'].includes(mode)&&!skiManifest?'Ski-Modell fehlt – noch nicht testbar.'","/^V09-M(?:[3-9]|10)$/.test(mode)&&!skiManifest?'Modellmanifest fehlt – noch nicht testbar.'")
+          s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9'].includes(r.version)",2)
+          s=rep(s,"el('p','Roh: '+(f.raw||'—')),el('p','Eintrag: '+(f.text||'—'))","el('p','Ist: '+(f.text||'—')),el('p','Roh: '+(f.raw||'—'))")
+          s=rep(s,"runs.filter(r=>r.version==='0.8')","runs.filter(r=>r.version==='0.9')")
+          s=block(s,"$('cachemodel').onclick=async()=>{","renderFields();controls();void readSkiManifest()","$('cachemodel').onclick=prepareV09Offline;")
+          s=rep(s,"put('ski-lex',lex)","put('ski-lex-v09',lex)")
+          s=rep(s,"lex=get('ski-lex',null)??originalLex","lex=get('ski-lex-v09',null)??get('ski-lex',null)??originalLex")
+          save('app.js',s)
+          s=get('paired.js');assert s.count('function pairResult(')==1
+          s=s[:s.index('function pairResult(')]+(source/'v09-pair-tail.js').read_text();save('paired.js',s)
+          s=get('phonetics.js');s=rep(s,"put('ski-runs-v1',runs)","put('ski-runs-v09',runs)");save('phonetics.js',s)
+          s=get('report.js');s=rep(s,"if(r.modelProfile)return","if(r.version==='0.9'&&r.modelProfile)return (r.modelInfo?.label||'Original')+' · '+(r.correctionProfile||'Aus');if(r.modelProfile)return")
+          s=rep(s,"'=== '+(r.variant||r.mode)+' · '","'=== '+variantLabel(r)+' · '")
+          s=rep(s,"'Soll: '+(f.prompt||SCRIPT[f.i]),'Roh: '+(f.raw||'—'),'Eintrag: '+(f.text||'—')","'Soll: '+(f.prompt||SCRIPT[f.i]),'Ist: '+(f.text||'—'),...(f.raw!==f.text?['Roh: '+(f.raw||'—')]:[])")
+          s=rep(s,"['0.3','0.4','0.5','0.6','0.7','0.8'].includes(r.version)","['0.3','0.4','0.5','0.6','0.7','0.8','0.9'].includes(r.version)")
+          s=rep(s,"Modell-Ladezeit umfasst Initialisierung, ggf. Download, nicht nur Downloadzeit.',''];","Modell-Ladezeit umfasst Initialisierung, ggf. Download, nicht nur Downloadzeit.','V0.9: M1/M2 Original; M3/M4 Normalisiert; M5/M6 Ski 10; M7/M8 Ski 30; M9/M10 Ski 50. Ungerade ohne Korrektur, gerade P1. Identische PCM-Daten; ein Rohtext pro Modell. Fehlende Modelle ausdrücklich gemeldet. Modell-ID, SHA256 und Mischgewicht protokolliert.',''];")
+          save('report.js',s)
+          s=get('index.html');s=rep(s,'TEST 0.8','TEST 0.9');s=rep(s,'<option value="P8" disabled>M1–M4 · Modellvergleich · einmal diktieren</option>','<option value="P8" selected disabled>M1–M10 · fünf Modelle · einmal diktieren</option>');s=rep(s,'Ski-Modell online vorbereiten','Alle fünf Modelle online für Offline-Test vorbereiten');s=rep(s,'Ski-Modell wird geprüft …','Modellmanifest wird geprüft …');s=rep(s,'Nur V0.8 Ergebnisse kopieren','Nur V0.9 Ergebnisse kopieren');s=rep(s,'M1/M2 teilen den Standard-Rohtext; M3/M4 teilen den Ski-Rohtext, falls ein echtes Ski-Modell bereitgestellt ist. Keine zusätzlichen Audiofilter. M1/M3 ohne Korrektur, M2/M4 mit P1 geschützt.','M1/M2 Original, M3/M4 normalisiertes Original, M5/M6 Ski 10, M7/M8 Ski 30, M9/M10 Ski 50. Je Modell derselbe Rohtext; ungerade ohne Korrektur, gerade mit P1. Keine zusätzlichen Audiofilter. Modelle werden einzeln geladen.');s=rep(s,'M2/M4 und Live verwenden diese Regeln und dieselbe geschützte P1-Korrektur. M1/M3 liefern unveränderten Rohtext.','M2/M4/M6/M8/M10 und Live verwenden dieselbe geschützte P1-Korrektur. Ungerade M-Varianten liefern unveränderten Rohtext. Änderungen gelten nur für V0.9.');s=rep(s,'Prototyp 0.8 · Modell-Build und Zielgeräteprüfung offen.','Prototyp 0.9 · Native Modelltests bestanden; Browser-/Offline-Test offen. <a href="v08/">V0.8 Referenz öffnen</a>');s=rep(s,'<script src="app.js"></script>','<script src="v09-models.js"></script><script src="v09-summary.js"></script><script src="app.js"></script>');s=rep(s,'Ältere Läufe bleiben weiter unten verfügbar. Alle Daten bleiben auf diesem Gerät.','Ältere Läufe werden einmalig aus V0.8 übernommen und bleiben verfügbar; V0.8-Daten werden nicht geändert. Alle Ergebnisse bleiben auf diesem Gerät.');save('index.html',s)
+          s=get('style.css');s+='\n.v09-sentence{border-top:1px solid #657284;padding:.65rem 0}.v09-sentence p{margin:.25rem 0}footer a{color:inherit;text-decoration:underline}\n';save('style.css',s)
+          s=get('manifest.webmanifest');m=json.loads(s);m['name']='Ski-Sprachtest V0.9';save('manifest.webmanifest',json.dumps(m,ensure_ascii=False)+'\n')
+          s=get('sw.js');s=rep(s,"CACHE='ski-sprachtest-v8'","CACHE='ski-sprachtest-v9'");s=rep(s,"'capture.js','lexicon.txt'","'capture.js','v09-models.js','v09-summary.js','lexicon.txt'");s=rep(s,"let u=new URL(e.request.url);if(u.origin", "let u=new URL(e.request.url);if(u.origin===self.location.origin&&u.pathname.startsWith(new URL('v08/',self.registration.scope).pathname))return;if(u.origin");s=rep(s,"/models/ski-model.json","/models/phase2/manifest.json");s=rep(s,"if(r.ok)await cache.put(e.request,r.clone());return r;","if(r.ok){await cache.put(e.request,r.clone());return r;}if(hit)return hit;return r;");save('sw.js',s)
+          for name in ('v09-models.js','v09-summary.js'):save(name,(source/name).read_text())
+          print('V0.9 staged; V0.8 source snapshot untouched.')
+          V09_FILE_3_END
+          cat > /tmp/ski-v09/test-v09.cjs <<'V09_FILE_4_END'
+          'use strict';
+          const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+          const root=process.argv[2]||'.',fixture=process.argv.includes('--mock-only');
+          const {v09ParseManifest,v09Tasks,v09Variant}=require(path.resolve(root,'v09-models.js'));
+          const entries=[0,.1,.3,.5].map((w,i)=>{let name='vosk-model-small-de-0.15-'+(i===0?'normalized':'dslv-'+Math.round(w*100)),sha256=String(i+1).repeat(64);return {name,domain_weight:w,bytes:46400000,archive:name+'-'+sha256.slice(0,12)+'.tar.gz',sha256};});
+          const m={source_model:'vosk-model-small-de-0.15',comments:406,native_smoke:'native-smoke.json',validation:'FST structure and native Vosk 0.3.45 synthetic audio decoding passed',models:entries};
+          const base='https://bensittel.github.io/ski-sprachtest/',original='https://huggingface.co/test.tar.gz';
+          const parsed=v09ParseManifest(m,base);assert.deepEqual(parsed.models.map(x=>x.label),['Normalisiert','Ski 10','Ski 30','Ski 50']);assert.equal(parsed.models[0].url,base+'models/phase2/'+entries[0].archive);assert.equal(v09Tasks(parsed,true,original).length,5);assert.equal(v09Tasks(null,false,original).length,1);assert.throws(()=>v09Tasks(null,true,original));assert.throws(()=>v09ParseManifest({...m,models:[...entries.slice(0,3),entries[2]]},base));assert.throws(()=>v09ParseManifest({...m,models:[{...entries[0],archive:'../bad.tar.gz'},...entries.slice(1)]},base));assert.throws(()=>v09ParseManifest({...m,native_smoke:null},base));assert.deepEqual(Array.from({length:5},(_,i)=>[v09Variant(i,false),v09Variant(i,true)]).flat(),Array.from({length:10},(_,i)=>'V09-M'+(i+1)));
+          // Execute actual paired controller with deterministic test doubles for the decoder and model loader.
+          const ctx={console,performance,URL,Float32Array,setTimeout,clearTimeout,assert,parsed,MODEL:original,fixture};vm.createContext(ctx);
+          if(!fixture){for(const f of ['logic.js','phonetics.js','speech-core.js','speech-engine.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),ctx,{filename:f});ctx.lexSource=fs.readFileSync(path.join(root,'lexicon.txt'),'utf8');}
+          else vm.runInContext("function audioField(f){return {...f,text:f.raw.replace('kann bewegung','Kantbewegung'),correctionQuality:{}};} const compileRules=()=>[],buildPhoneticTerms=()=>[]; const lexSource=''; const SkiSpeechEngine={};",ctx);
+          vm.runInContext(fs.readFileSync(path.join(root,'v09-models.js'),'utf8'),ctx,{filename:'v09-models.js'});
+          vm.runInContext(fs.readFileSync(path.join(root,'paired.js'),'utf8'),ctx,{filename:'paired.js'});
+          vm.runInContext(`
+          let run, generation=1, boundaries=[], model=null, modelUrl='',modelInfo=null,finishing=false,active=-1,next=0,runs=[],selected={},chosenPair=null;
+          let rules=compileRules(lexSource),phoneticTerms=buildPhoneticTerms(lexSource),loaded=[],terminated=[],seen=[],writes=[],badUrl=null,view=null;
+          function status(){} function controls(){} function renderFields(){} function stopCapture(){} function tab(t){view=t;}
+          function put(k,v){writes.push(k);assert.equal(k,'ski-runs-v09');}
+          function cleanup(){generation++;pairChunks.length=0;pairStarted=false;}
+          async function loadModel(url){assert.equal(model,null,'two active models');loaded.push(url);if(url===badUrl)throw Error('synthetic missing model');model={url,terminate(){terminated.push(url);}};modelUrl=url;return {url,loadMs:1};}
+          SkiSpeechEngine.decode=(m,rate,pieces)=>{assert.equal(rate,16000);const samples=pieces.flatMap(p=>Array.from(p.data));seen.push({url:m.url,samples});return {cancel(){},promise:Promise.resolve({raw:'die kann bewegung beginnt deutlich zu spät',samples:samples.length,replayFirst:2,replayFinal:3,replayTotal:4})};};
+          function start(bad=null){generation++;run={version:'0.9',variant:'P8',sampleRate:16000,skiManifest:parsed,date:'2026-01-01T00:00:00Z',fields:Array.from({length:5},(_,i)=>({i,prompt:'Die Kantbewegung beginnt deutlich zu spät.'}))};boundaries=Array.from({length:6},(_,i)=>({i:i===5?-1:i,frame:i*3}));pairChunks=[{start:0,data:Float32Array.from({length:15},(_,i)=>i)}];pairStarted=false;runs=[];loaded=[];terminated=[];seen=[];writes=[];badUrl=bad;view=null;}
+          (async()=>{start();await analyzePair();assert.equal(runs.length,10);assert.equal(view,'compare');assert.equal(loaded.length,5);assert.equal(terminated.length,5);assert.equal(model,null);assert.equal(seen.length,25);assert.equal(writes.length,1);assert.equal(new Set(runs.map(r=>r.pairId)).size,1);for(let j=0;j<5;j++){const raw=runs[j*2],p1=runs[j*2+1];assert.equal(raw.variant,v09Variant(j,false));assert.equal(p1.variant,v09Variant(j,true));assert.equal(raw.fields[0].text,raw.fields[0].raw);assert.equal(p1.fields[0].raw,raw.fields[0].raw);assert.equal(p1.fields[0].text,'die Kantbewegung beginnt deutlich zu spät');assert.equal(raw.expectedVariants,10);for(let i=0;i<5;i++)assert.deepEqual(seen[j*5+i].samples,seen[i].samples);}
+          start(parsed.models[1].url);await analyzePair();assert.equal(runs.length,8);assert.equal(loaded.length,5);assert.equal(terminated.length,4);assert.ok(runs.every(r=>r.expectedVariants===10&&r.comparisonWarning.includes('Ski 10')));assert.ok(runs.every(r=>!['V09-M5','V09-M6'].includes(r.variant)));assert.equal(seen.length,20);
+          console.log('PASS V0.9: 5 sequential models, 25 decodes, 10 actual results, identical PCM, raw/P1 separation, missing-model handling, original storage untouched.');})().catch(e=>{console.error(e);throw e;});
+          `,ctx);
+          V09_FILE_4_END
+          python3 /tmp/ski-v09/upgrade.py _site /tmp/ski-v09
+          for f in _site/*.js; do node --check "$f"; done
+          node /tmp/ski-v09/test-v09.cjs _site
+          # Check the actually generated model manifest against the browser loader.
+          node - <<'V09_MANIFEST_TEST'
+          const fs=require('node:fs'), assert=require('node:assert/strict');
+          const {v09ParseManifest}=require('./_site/v09-models.js');
+          const manifest=JSON.parse(fs.readFileSync('_site/models/phase2/manifest.json','utf8'));
+          const m=v09ParseManifest(manifest,'https://bensittel.github.io/ski-sprachtest/');
+          assert.equal(m.models.length,4);
+          console.log('PASS browser manifest contract for all four actual model archives');
+          V09_MANIFEST_TEST
+          for f in *.html *.js *.css *.webmanifest *.png lexicon.txt; do cmp "$f" "_site/v08/$f"; done
+          grep -q 'TEST 0.9' _site/index.html
+          grep -q 'TEST 0.8' _site/v08/index.html
+          test -s _site/models/phase2/manifest.json
+          echo 'PASS V0.8 reference files byte-for-byte unchanged; V0.9 staged for Pages'
+      - name: Upload full site to GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: prepare-pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy tested PWA and models
+        id: deployment
+        uses: actions/deploy-pages@v4
